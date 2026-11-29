@@ -39,7 +39,8 @@ def tracked_files() -> list[Path]:
 
 
 def scan_text(text: str, name: str) -> list[str]:
-    skip_generic = any(s in name for s in GENERIC_SKIP)
+    normalized_name = name.replace("\\", "/")
+    skip_generic = any(s in normalized_name for s in GENERIC_SKIP)
     findings = []
     for label, pattern in PATTERNS.items():
         if skip_generic and label in {"hard-coded secret assignment", "database URL with password"}:

@@ -1,6 +1,7 @@
 """Security regression tests: if any of these fail, something that protects users broke."""
 import json
 import logging
+import os
 import ssl
 import subprocess
 import sys
@@ -261,8 +262,23 @@ def test_docs_are_off_in_production_and_debug_is_off():
         "from fastapi.testclient import TestClient\nfrom app.main import app\nc = TestClient(app)\n"
         "print([c.get(p).status_code for p in ('/docs', '/redoc', '/openapi.json')])"
     )
-    env = {"ENVIRONMENT": "production", "SECRET_KEY": "k" * 40, "DATABASE_URL": "sqlite:///:memory:", "PATH": "/usr/bin:/bin"}
-    out = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, env=env, capture_output=True, text=True, timeout=120)
+    env = os.environ.copy()
+    env.update({
+        "ENVIRONMENT": "production",
+        "SECRET_KEY": "k" * 40,
+        "DATABASE_URL": "sqlite:///:memory:",
+        "ENABLE_DOCS": "false",
+        "PYTHONUTF8": "1",
+    })
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+    )
     assert out.stdout.strip() == "[404, 404, 404]", out.stderr[-500:]
 
 
@@ -381,8 +397,25 @@ def test_production_refuses_unsafe_or_nonsense_settings(bad):
 
 
 def test_no_secrets_are_committed_in_the_current_files():
-    out = subprocess.run([sys.executable, "-m", "scripts.scan_secrets"], cwd=BACKEND, capture_output=True, text=True, timeout=120)
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    out = subprocess.run(
+        [sys.executable, "-m", "scripts.scan_secrets"],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+    )
     assert out.returncode == 0, out.stdout
+
+
+def test_secret_scanner_skips_test_fixtures_with_windows_paths():
+    from scripts.scan_secrets import scan_text
+
+    fixture = 'SECRET_KEY = "a-very-long-hardcoded-secret-value-1234"\n'
+    assert scan_text(fixture, r"backend\tests\test_fixture.py") == []
 
 
 def test_the_secret_scanner_actually_catches_secrets():
