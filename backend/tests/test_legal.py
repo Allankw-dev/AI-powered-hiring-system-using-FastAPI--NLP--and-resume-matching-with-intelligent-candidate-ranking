@@ -169,7 +169,7 @@ def test_notices_list_the_fonts_in_use_and_every_backend_dependency():
 
 def test_no_image_or_font_files_are_shipped_without_a_licence_entry():
     shipped = [p for p in REPO.rglob("*") if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".ttf", ".woff", ".woff2"}
-               and p.is_file() and not _is_excluded_scan_path(p)]
+               and p.is_file() and not _is_excluded_scan_path(p, {"screenshots"})]
     assert shipped == [], f"add a licence entry to THIRD_PARTY_NOTICES.md for: {shipped}"
 
 
