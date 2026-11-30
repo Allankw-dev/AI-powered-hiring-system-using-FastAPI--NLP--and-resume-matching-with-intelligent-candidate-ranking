@@ -18,8 +18,8 @@ FRONTEND = [
     ("requests", "Apache-2.0", "https://requests.readthedocs.io"),
 ]
 FONTS = [
-    ("Orbitron", "Matt McInerney", "SIL Open Font License 1.1", "https://fonts.google.com/specimen/Orbitron"),
-    ("Exo 2", "Natanael Gama", "SIL Open Font License 1.1", "https://fonts.google.com/specimen/Exo+2"),
+    ("Bricolage Grotesque", "Mathieu Triay", "SIL Open Font License 1.1", "https://fonts.google.com/specimen/Bricolage+Grotesque"),
+    ("Atkinson Hyperlegible", "Braille Institute of America", "SIL Open Font License 1.1", "https://fonts.google.com/specimen/Atkinson+Hyperlegible"),
 ]
 
 

@@ -1,0 +1,10 @@
+# Same theme as the repo-root .streamlit/config.toml, so `streamlit run app.py` from inside frontend/ looks identical.
+# (Streamlit Cloud reads the root file; the server and client settings live there.)
+[theme]
+base = "light"
+primaryColor = "#0F4C3A"
+backgroundColor = "#EEF2EE"
+secondaryBackgroundColor = "#DCE7DF"
+textColor = "#17231F"
+font = "sans serif"
+
