@@ -69,14 +69,16 @@ def render():
         return
 
     kinds = {"verified": "shortlisted", "flagged": "pending"}
-    rows = []
+    cards = []
     for r in resumes:
         status = str(r.get("verification_status", "pending")).lower()
-        rows.append(
-            '<div class="ah-row" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto">'
-            f'<div><div class="ah-row-title">{esc_stored(r.get("file_name", ""))}</div></div>'
-            f'<div class="ah-row-sub">{esc(theme.years(r.get("experience_years", 0)))} years of experience found</div>'
-            f'<div>{theme.chip(CHECK_LABEL.get(status, "Waiting for a person to review"), kinds.get(status, "submitted"))}</div>'
-            "</div>"
+        name = r.get("file_name", "")
+        cards.append(
+            '<div class="ah-card"><div class="ah-card-head">'
+            f'{theme.tile(name)}'
+            f'<div class="grow"><div class="ah-row-title">{esc_stored(name)}</div>'
+            f'<div class="ah-row-sub">{esc(theme.years(r.get("experience_years", 0)))} years of experience found</div></div>'
+            f'{theme.chip(CHECK_LABEL.get(status, "Waiting for a person to review"), kinds.get(status, "submitted"))}'
+            "</div></div>"
         )
-    st.markdown(theme.ledger(rows), unsafe_allow_html=True)
+    st.markdown(theme.ledger(cards), unsafe_allow_html=True)

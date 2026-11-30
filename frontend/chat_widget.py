@@ -17,52 +17,52 @@ _CSS = r""".chat-bubble-wrap { position: fixed; bottom: 24px; right: 24px; z-ind
 .ai-chat-window *, .ai-chat-window *::before, .ai-chat-window *::after { box-sizing: border-box; }
 
 /* Bubble: a plain forest-green circle labelled AI (the old orbiting rings are hidden). */
-.bubble-btn { width: 56px; height: 56px; border-radius: 50%; background: #0F4C3A; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(15,76,58,0.35); transition: background-color .15s; }
-.bubble-btn:hover { background: #0A3A2C; }
+.bubble-btn { width: 56px; height: 56px; border-radius: 50%; background: #0B6A82; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(11,106,130,0.35); transition: background-color .15s; }
+.bubble-btn:hover { background: #0A5568; }
 .orbital-container { display: flex; align-items: center; justify-content: center; }
 .ai-ring, .ai-dot, .ai-header-ring { display: none; }
 .ai-core, .ai-header-core { position: static; width: auto; height: auto; background: none; box-shadow: none; animation: none; color: #fff; font-weight: 700; font-size: 17px; letter-spacing: .02em; }
 .ai-core::after, .ai-header-core::after { content: "AI"; }
-.ai-header-core { background: #0F4C3A; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.ai-header-core { background: #0B6A82; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; }
 .ai-header-orbital { width: 34px; height: 34px; }
 
-.ai-chat-window { position: fixed; bottom: 92px; right: 24px; width: 360px; max-width: calc(100vw - 32px); height: 520px; max-height: calc(100vh - 120px); background: #FFFFFF; border: 1px solid #A9B8AE; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 36px rgba(23,35,31,0.22); transform-origin: bottom right; transition: opacity .18s, transform .18s; z-index: 9998; color: #17231F; }
+.ai-chat-window { position: fixed; bottom: 92px; right: 24px; width: 360px; max-width: calc(100vw - 32px); height: 520px; max-height: calc(100vh - 120px); background: #FFFFFF; border: 1px solid #9DB2BB; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 36px rgba(16,38,59,0.22); transform-origin: bottom right; transition: opacity .18s, transform .18s; z-index: 9998; color: #10263B; }
 .ai-chat-window.ai-hidden { transform: scale(0.96); opacity: 0; pointer-events: none; }
 
-.ai-chat-header { padding: 12px 14px; background: #DCE7DF; border-bottom: 1px solid #D3DBD5; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.ai-header-name { font-size: 14px; font-weight: 700; color: #17231F; }
-.ai-header-status { font-size: 12px; color: #4B5B55; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.ai-chat-header { padding: 12px 14px; background: #D9EEF3; border-bottom: 1px solid #D5E0E4; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.ai-header-name { font-size: 14px; font-weight: 700; color: #10263B; }
+.ai-header-status { font-size: 12px; color: #465B6C; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .ai-status-dot { width: 6px; height: 6px; background: #2F7D5B; border-radius: 50%; }
-.ai-close-btn { background: none; border: none; cursor: pointer; color: #17231F; font-size: 16px; padding: 6px 8px; border-radius: 6px; margin-left: auto; }
-.ai-close-btn:hover { background: rgba(23,35,31,0.08); }
+.ai-close-btn { background: none; border: none; cursor: pointer; color: #10263B; font-size: 16px; padding: 6px 8px; border-radius: 6px; margin-left: auto; }
+.ai-close-btn:hover { background: rgba(16,38,59,0.08); }
 
-.ai-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #F6F8F6; }
+.ai-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #F4F8F9; }
 .ai-msg { display: flex; gap: 8px; align-items: flex-end; }
 .ai-msg.ai-user { flex-direction: row-reverse; }
-.ai-avatar { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; background: #DCE7DF; }
-.ai-avatar.ai-uav { background: #0F4C3A; }
+.ai-avatar { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; background: #D9EEF3; }
+.ai-avatar.ai-uav { background: #0B6A82; }
 .ai-bubble { max-width: 80%; padding: 9px 13px; border-radius: 12px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
-.ai-bubble.ai-bot { background: #FFFFFF; border: 1px solid #D3DBD5; color: #17231F; border-bottom-left-radius: 3px; }
-.ai-bubble.ai-usr { background: #0F4C3A; color: #FFFFFF; border-bottom-right-radius: 3px; }
+.ai-bubble.ai-bot { background: #FFFFFF; border: 1px solid #D5E0E4; color: #10263B; border-bottom-left-radius: 3px; }
+.ai-bubble.ai-usr { background: #0B6A82; color: #FFFFFF; border-bottom-right-radius: 3px; }
 
 .ai-typing { display: flex; gap: 4px; align-items: center; padding: 12px 14px; }
-.ai-typing span { width: 7px; height: 7px; background: #5E9C78; border-radius: 50%; animation: aiBounce 1.4s infinite; }
+.ai-typing span { width: 7px; height: 7px; background: #0F7C96; border-radius: 50%; animation: aiBounce 1.4s infinite; }
 .ai-typing span:nth-child(2) { animation-delay: 0.2s; }
 .ai-typing span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes aiBounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
 
-.ai-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 12px; flex-shrink: 0; background: #F6F8F6; }
-.ai-qbtn { padding: 5px 12px; background: #FFFFFF; border: 1px solid #A9B8AE; border-radius: 999px; color: #0F4C3A; font-size: 13px; cursor: pointer; font-family: inherit; }
-.ai-qbtn:hover { background: #DCE7DF; }
+.ai-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 12px; flex-shrink: 0; background: #F4F8F9; }
+.ai-qbtn { padding: 5px 12px; background: #FFFFFF; border: 1px solid #9DB2BB; border-radius: 999px; color: #0B6A82; font-size: 13px; cursor: pointer; font-family: inherit; }
+.ai-qbtn:hover { background: #D9EEF3; }
 
-.ai-input-area { padding: 10px 12px; border-top: 1px solid #D3DBD5; display: flex; gap: 8px; align-items: center; flex-shrink: 0; background: #FFFFFF; }
-.ai-input { flex: 1; padding: 9px 12px; background: #FFFFFF; border: 1px solid #A9B8AE; border-radius: 6px; color: #17231F; font-size: 14px; outline: none; resize: none; font-family: inherit; }
-.ai-input:focus { border-color: #0F4C3A; box-shadow: 0 0 0 1px #0F4C3A; }
-.ai-input::placeholder { color: #5F6F68; }
-.ai-note { padding: 8px 14px; font-size: 12px; line-height: 1.45; color: #4B5B55; background: #FFFFFF; border-bottom: 1px solid #D3DBD5; }
-.bubble-btn:focus-visible, .ai-close-btn:focus-visible, .ai-qbtn:focus-visible, .ai-send:focus-visible, .ai-input:focus-visible { outline: 3px solid #0F4C3A; outline-offset: 2px; }
-.ai-send { width: 38px; height: 38px; background: #0F4C3A; border: none; border-radius: 6px; cursor: pointer; color: white; font-size: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-.ai-send:hover { background: #0A3A2C; }
+.ai-input-area { padding: 10px 12px; border-top: 1px solid #D5E0E4; display: flex; gap: 8px; align-items: center; flex-shrink: 0; background: #FFFFFF; }
+.ai-input { flex: 1; padding: 9px 12px; background: #FFFFFF; border: 1px solid #9DB2BB; border-radius: 6px; color: #10263B; font-size: 14px; outline: none; resize: none; font-family: inherit; }
+.ai-input:focus { border-color: #0B6A82; box-shadow: 0 0 0 1px #0B6A82; }
+.ai-input::placeholder { color: #566B7B; }
+.ai-note { padding: 8px 14px; font-size: 12px; line-height: 1.45; color: #465B6C; background: #FFFFFF; border-bottom: 1px solid #D5E0E4; }
+.bubble-btn:focus-visible, .ai-close-btn:focus-visible, .ai-qbtn:focus-visible, .ai-send:focus-visible, .ai-input:focus-visible { outline: 3px solid #0B6A82; outline-offset: 2px; }
+.ai-send { width: 38px; height: 38px; background: #0B6A82; border: none; border-radius: 6px; cursor: pointer; color: white; font-size: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.ai-send:hover { background: #0A5568; }
 @media (prefers-reduced-motion: reduce) { .ai-chat-window, .ai-typing span { transition: none; animation: none; } }"""
 
 _MARKUP = r"""<div class="chat-bubble-wrap">

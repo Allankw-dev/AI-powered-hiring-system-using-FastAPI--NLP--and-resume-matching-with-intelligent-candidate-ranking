@@ -12,7 +12,10 @@ def render():
         st.session_state["page"] = "Admin Panel" if role == "admin" else "Dashboard"
         st.rerun()
 
-    _, center, _ = st.columns([1, 1.5, 1])
+    aside, center = st.columns([1, 1.1], gap="large")
+
+    with aside:
+        theme.auth_aside('Welcome back.', 'Your applications, your scores and the reasons behind them are where you left them.')
 
     with center:
         theme.auth_header("Log in", "Use the email and password you signed up with.")

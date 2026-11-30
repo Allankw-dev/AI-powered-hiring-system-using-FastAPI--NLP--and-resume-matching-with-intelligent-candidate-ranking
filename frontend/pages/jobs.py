@@ -62,8 +62,9 @@ def render():
 
         with st.container(key=f"jobcard_{job_id}"):
             st.markdown(
-                f'<div class="ah-row-title" style="font-size:1.3rem">{esc_stored(job["title"])}</div>'
-                f'<div class="ah-meta"><span>{esc_stored(job.get("company", "Company not given"))}</span><span>{experience}</span></div>'
+                f'<div class="ah-card-head">{theme.tile(job.get("company") or job["title"])}'
+                f'<div class="grow"><div class="ah-row-title" style="font-size:1.3rem">{esc_stored(job["title"])}</div>'
+                f'<div class="ah-meta"><span>{esc_stored(job.get("company", "Company not given"))}</span><span>{experience}</span></div></div></div>'
                 + theme.skill_chips(skills),
                 unsafe_allow_html=True,
             )

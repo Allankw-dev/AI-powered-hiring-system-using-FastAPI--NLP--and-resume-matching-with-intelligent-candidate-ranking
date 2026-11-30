@@ -14,7 +14,10 @@ def render():
             st.session_state["page"] = "Dashboard"
         st.rerun()
 
-    _, center, _ = st.columns([1, 1.5, 1])
+    aside, center = st.columns([1, 1.1], gap="large")
+
+    with aside:
+        theme.auth_aside('Apply with the reasons in view.', 'Upload your resume once. For every job you apply to, you see your score and what it is made of.')
 
     with center:
         theme.auth_header("Create your account", "It is free. After signing up you can upload a resume and apply for jobs.")

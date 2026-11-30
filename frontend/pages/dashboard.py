@@ -39,6 +39,9 @@ def render():
         f"{theme.plural(len(jobs), 'job')} {'is' if len(jobs) == 1 else 'are'} open.",
     )
 
+    answered = sum(1 for a in apps if str(a.get("status", "")).lower() in ("shortlisted", "rejected"))
+    st.markdown(theme.journey(len(resumes), len(apps), answered), unsafe_allow_html=True)
+
     # ── NEXT STEP: the one thing to do now ──
     if applications_response.status_code != 200:
         st.error("Could not load your applications. Refresh the page to try again.")
