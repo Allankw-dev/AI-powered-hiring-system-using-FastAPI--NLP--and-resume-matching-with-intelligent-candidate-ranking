@@ -95,17 +95,17 @@ For anything else (correction, objection, human review of a score, a complaint) 
 def render_footer():
     """Legal links on every page, plus who is behind the service."""
     op = operator()
-    st.markdown('<div class="neon-divider"></div>', unsafe_allow_html=True)
-    cols = st.columns(5)
-    for col, name in zip(cols, [*LEGAL_PAGES, "Contact"]):
-        if col.button(name, key=f"footer_{name}", use_container_width=True):
-            _go(name)
-    contact = f" · {op['email']}" if op["email"] else ""
-    st.markdown(
-        f'<div class="legal-footer">AI Hiring System is operated by {op["name"]}, {op["location"]}{contact}. '
-        "Free to use. Candidates must be 18 or older.</div>",
-        unsafe_allow_html=True,
-    )
+    with st.container(key="site_footer"):
+        cols = st.columns(5)
+        for col, name in zip(cols, [*LEGAL_PAGES, "Contact"]):
+            if col.button(name, key=f"footer_{name}", type="tertiary"):
+                _go(name)
+        contact = f" · {op['email']}" if op["email"] else ""
+        st.markdown(
+            f'<div class="legal-footer">AI Hiring System is operated by {op["name"]}, {op["location"]}{contact}. '
+            "Free to use. Candidates must be 18 or older.</div>",
+            unsafe_allow_html=True,
+        )
 
 
 def render_cookie_notice():

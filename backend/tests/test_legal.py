@@ -145,20 +145,20 @@ def test_images_have_alt_text_and_decorative_canvas_is_hidden_from_screen_reader
 
 
 def test_embedded_pages_declare_a_language_and_title():
-    home = (FRONTEND / "pages" / "home.py").read_text(encoding="utf-8")
-    assert '<html lang="en">' in home and "<title>" in home
+    # The home page is drawn natively by Streamlit now (no iframe), so only the chat widget's embedded page needs these.
     assert '<html lang="en">' in (FRONTEND / "chat_widget.py").read_text(encoding="utf-8")
 
 
 def test_keyboard_focus_is_never_hidden_without_a_replacement():
-    css = (FRONTEND / "app.py").read_text(encoding="utf-8")
+    css = (FRONTEND / "app.py").read_text(encoding="utf-8") + (FRONTEND / "theme.py").read_text(encoding="utf-8")
     assert ":focus-visible" in css and "prefers-reduced-motion" in css
 
 
 # ───────────── licensing ─────────────
 def test_notices_list_the_fonts_in_use_and_every_backend_dependency():
     notices = (REPO / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    fonts_used = set(re.findall(r"family=([A-Za-z0-9+]+)", (FRONTEND / "app.py").read_text(encoding="utf-8")))
+    fonts_used = set(re.findall(r"family=([A-Za-z0-9+]+)", (FRONTEND / "theme.py").read_text(encoding="utf-8")))
+    assert fonts_used, "no Google Fonts families found in frontend/theme.py"
     for font in fonts_used:
         assert font.replace("+", " ") in notices, f"font {font} is used but not listed in THIRD_PARTY_NOTICES.md"
     assert "SIL Open Font License" in notices

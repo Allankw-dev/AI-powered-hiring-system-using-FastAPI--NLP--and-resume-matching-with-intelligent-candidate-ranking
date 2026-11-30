@@ -15,3 +15,12 @@ gatherUsageStats = false
 
 [logger]
 level = "warning"
+
+# Palette for Streamlit's own widgets; the detailed styling lives in frontend/theme.py.
+[theme]
+base = "light"
+primaryColor = "#0F4C3A"
+backgroundColor = "#EEF2EE"
+secondaryBackgroundColor = "#DCE7DF"
+textColor = "#17231F"
+font = "sans serif"
