@@ -25,7 +25,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   boot(parent);
 
   ok(!!d.getElementById('hira-root') && !!d.getElementById('hira-style'), 'widget + styles attached to the PARENT page');
-  ok(d.getElementById('slot').style.display === 'none', 'helper iframe slot is hidden');
+  ok(d.getElementById('slot').style.display === '', 'helper leaves its slot alone (theme.py hides the empty slot with CSS; an inline style would leak onto the node Streamlit reuses for other content)');
   ok(d.getElementById('aiChatWindow').classList.contains('ai-hidden'), 'chat starts closed');
 
   d.getElementById('hiraBubble').click();

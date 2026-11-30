@@ -29,6 +29,14 @@ def test_no_inline_handlers_left_in_markup():
         assert needle not in chat_widget._MARKUP
 
 
+def test_empty_iframe_slot_is_hidden_by_css_not_by_inline_style():
+    """Streamlit reuses DOM nodes between runs, so an inline display:none set by the widget ends up hiding unrelated
+    content (the applications list vanished). The slot is hidden by a CSS rule instead."""
+    assert "holder.style.display" not in chat_widget._MARKUP and "style.display = 'none';\n  } catch" not in chat_widget._MARKUP
+    theme_css = (pathlib.Path(__file__).resolve().parent.parent / "theme.py").read_text(encoding="utf-8")
+    assert '[data-testid="stElementContainer"]:has(> iframe)' in theme_css
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

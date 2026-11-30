@@ -39,20 +39,21 @@ def _go_toast(message: str):
 # ───────────────────────── applicants ─────────────────────────
 def _detail_panel(c: dict):
     app_id = c["application_id"]
+    name = c.get("applicant_name", "")
     st.markdown(
         '<div class="ah-panel">'
-        f'<h3>{esc(c.get("applicant_name", ""))}</h3>'
-        f'<div class="meta">{esc(c.get("applicant_email", ""))}<br>{esc_stored(c.get("job_title", ""))}, {esc_stored(c.get("company", ""))}</div>'
-        f'<div class="ah-score" style="margin-bottom:.6rem">{theme.show(c.get("overall_score"))}<small>/100 overall</small></div>'
-        f'{theme.score_bar(c, tall=True)}{theme.score_legend(c)}'
-        '<p class="ah-note" style="margin:.6rem 0 0;font-size:.82rem">The percentage after each part is how much it counts toward the overall score.</p>'
-        + (f'<div style="margin-top:1.1rem"><b>Skills found</b>{theme.skill_chips(c.get("matched_skills"))}</div>' if c.get("matched_skills") else "")
-        + (f'<div style="margin-top:.9rem"><b>Skills the job asks for that were not found</b>{theme.skill_chips(c.get("missing_skills"), missing=True)}</div>' if c.get("missing_skills") else "")
-        + f'<div style="margin-top:1.1rem">{theme.status_chip(c.get("status"), "admin")}</div>'
-        "</div>",
+        f'<div class="ah-sheet-head">{theme.badge(name, large=True)}'
+        f'<div><h3>{esc(name)}</h3><div class="meta">{esc(c.get("applicant_email", ""))}</div>'
+        f'<div class="meta">{esc_stored(c.get("job_title", ""))}, {esc_stored(c.get("company", ""))}</div></div></div>'
+        f'<div style="display:flex;align-items:center;gap:.8rem;margin-bottom:.7rem"><span class="ah-score" style="font-size:2.6rem">{theme.show(c.get("overall_score"))}'
+        f'<small>/100 overall</small></span>{theme.status_chip(c.get("status"), "admin")}</div>'
+        f'{theme.score_bar(c, tall=True)}{theme.gauges(c)}'
+        + (f'<div style="margin-top:1.2rem"><b>Skills found</b>{theme.skill_chips(c.get("matched_skills"))}</div>' if c.get("matched_skills") else "")
+        + (f'<div style="margin-top:.6rem"><b>Skills the job asks for that were not found</b>{theme.skill_chips(c.get("missing_skills"), missing=True)}</div>' if c.get("missing_skills") else "")
+        + "</div>",
         unsafe_allow_html=True,
     )
-    st.markdown('<p class="ah-note" style="margin:.6rem 0 .8rem">The score helps you sort. Read the resume before you decide.</p>', unsafe_allow_html=True)
+    st.markdown('<p class="ah-note" style="margin:.7rem 0 .8rem">The score helps you sort. Read the resume before you decide.</p>', unsafe_allow_html=True)
 
     confirm_key = f"confirm_reject_{app_id}"
     b1, b2 = st.columns(2)
@@ -122,36 +123,52 @@ def _applicants_tab(jobs: list):
         theme.empty_state("No applicants yet", "Applications appear here, best match first, as soon as candidates apply.")
         return
 
-    ids = [c["application_id"] for c in candidates]
+    groups = {
+        "All": lambda c: True,
+        "Waiting": lambda c: str(c.get("status", "")).lower() in ("submitted", "pending", ""),
+        "Shortlisted": lambda c: str(c.get("status", "")).lower() == "shortlisted",
+        "Not selected": lambda c: str(c.get("status", "")).lower() == "rejected",
+    }
+    counts = {name: sum(1 for c in candidates if test(c)) for name, test in groups.items()}
+    with st.container(key="filters"):
+        group = st.radio(
+            "Show", list(groups), horizontal=True, label_visibility="collapsed",
+            format_func=lambda g: f"{g} ({counts[g]})", key="admin_status_filter",
+        )
+    shown = [c for c in candidates if groups[group](c)]
+    if not shown:
+        theme.empty_state("Nobody in this group", "Pick another group above to see the rest of the applicants.")
+        return
+
+    ids = [c["application_id"] for c in shown]
     if st.session_state.get("review_id") not in ids:
         st.session_state["review_id"] = ids[0]
-    selected = next(c for c in candidates if c["application_id"] == st.session_state["review_id"])
+    selected = next(c for c in shown if c["application_id"] == st.session_state["review_id"])
 
     list_col, detail_col = st.columns([1.5, 1], gap="large")
 
     with list_col:
-        st.caption(f"{theme.plural(len(candidates), 'applicant')}, best match first.")
-        for index, c in enumerate(candidates, start=1):
+        st.caption(f"{theme.plural(len(shown), 'applicant')}, best match first.")
+        for index, c in enumerate(shown, start=1):
             app_id = c["application_id"]
             is_sel = app_id == selected["application_id"]
+            name = c.get("applicant_name", "")
             with st.container(key=f"cand_{'sel_' if is_sel else ''}{app_id}"):
-                # Rank is per job, so it is only shown when one job is selected.
-                if choice == "All jobs":
-                    info_col, act_col = st.columns([3.8, 1.05], vertical_alignment="center")
-                else:
-                    rank_col, info_col, act_col = st.columns([0.45, 3.4, 1.05], vertical_alignment="center")
-                    with rank_col:
-                        st.markdown(f'<span class="ah-rank">{c.get("ranking_position") or index}</span>', unsafe_allow_html=True)
+                info_col, act_col = st.columns([3.6, 1.1], vertical_alignment="center")
                 with info_col:
-                    job_part = f'{esc_stored(c.get("job_title", ""))}' if choice == "All jobs" else ""
+                    # Rank is per job, so it is only shown when one job is selected.
+                    rank = f'<span class="ah-rank">{c.get("ranking_position") or index}</span>' if choice != "All jobs" else ""
+                    job_part = f'<div class="ah-row-sub">{esc_stored(c.get("job_title", ""))}</div>' if choice == "All jobs" else ""
                     st.markdown(
-                        f'<div class="ah-row-title" style="font-size:1rem">{esc(c.get("applicant_name", ""))}</div>'
-                        + (f'<div class="ah-row-sub">{job_part}</div>' if job_part else "")
-                        + f'<div class="ah-row-score" style="margin-top:.45rem"><span class="ah-score" style="font-size:1.15rem;text-align:left">{theme.show(c.get("overall_score"))}</span>'
-                        f'{theme.score_bar(c)}</div>',
+                        f'<div class="ah-cand">{rank}{theme.badge(name)}'
+                        f'<div class="grow"><div class="ah-row-title" style="font-size:1.05rem">{esc(name)}</div>{job_part}'
+                        f'<div class="ah-score-line"><span class="ah-score" style="font-size:1.2rem;min-width:2rem">{theme.show(c.get("overall_score"))}</span>'
+                        f'{theme.score_bar(c)}</div></div></div>',
                         unsafe_allow_html=True,
                     )
                 with act_col:
+                    if str(c.get("status", "")).lower() in ("shortlisted", "rejected"):  # only decisions get a chip; "waiting" is the default
+                        st.markdown(theme.status_chip(c.get("status"), "admin"), unsafe_allow_html=True)
                     if st.button("Reviewing" if is_sel else "Review", key=f"review_{app_id}", disabled=is_sel, use_container_width=True):
                         st.session_state["review_id"] = app_id
                         st.rerun()
@@ -198,8 +215,9 @@ def _jobs_tab(jobs: list):
         years = job.get("min_experience", 0) or 0
         with st.container(key=f"jobcard_{jid}"):
             st.markdown(
-                f'<div class="ah-row-title" style="font-size:1.2rem">{esc_stored(job.get("title", ""))}</div>'
-                f'<div class="ah-meta"><span>{esc_stored(job.get("company", ""))}</span><span>{years:g} {"year" if years == 1 else "years"} minimum</span></div>'
+                f'<div class="ah-card-head">{theme.tile(job.get("company") or job.get("title", ""))}'
+                f'<div class="grow"><div class="ah-row-title" style="font-size:1.2rem">{esc_stored(job.get("title", ""))}</div>'
+                f'<div class="ah-meta"><span>{esc_stored(job.get("company", ""))}</span><span>{years:g} {"year" if years == 1 else "years"} minimum</span></div></div></div>'
                 + theme.skill_chips(skills),
                 unsafe_allow_html=True,
             )

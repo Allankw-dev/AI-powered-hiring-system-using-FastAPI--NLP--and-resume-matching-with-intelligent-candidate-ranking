@@ -16,19 +16,19 @@ def _example(name, detail, semantic, skills, experience, verification):
 
 EXAMPLE_JOB = "Customer support lead"
 EXAMPLE_APPLICANTS = [
-    _example("Wanjiru M.", "6 years in support teams", 78, 100, 100, 90),
-    _example("Brian O.", "4 years in sales and support", 64, 75, 100, 90),
-    _example("Amina H.", "2 years, mostly back office", 55, 50, 60, 100),
-    _example("David K.", "1 year, different field", 40, 25, 33, 70),
+    _example("Wanjiru Mwangi", "6 years in support teams", 78, 100, 100, 90),
+    _example("Brian Otieno", "4 years in sales and support", 64, 75, 100, 90),
+    _example("Amina Hassan", "2 years, mostly back office", 55, 50, 60, 100),
+    _example("David Kiptoo", "1 year, different field", 40, 25, 33, 70),
 ]
 
 
 def _specimen() -> str:
     rows = []
-    for position, (name, detail, scores) in enumerate(sorted(EXAMPLE_APPLICANTS, key=lambda a: -a[2]["overall_score"]), start=1):
+    for name, detail, scores in sorted(EXAMPLE_APPLICANTS, key=lambda a: -a[2]["overall_score"]):
         rows.append(
             '<div class="ah-spec-row">'
-            f'<span class="ah-rank">{position}</span>'
+            f'{theme.badge(name)}'
             f'<span class="who">{name}<small>{detail}</small></span>'
             f'<span class="ah-score">{theme.show(scores["overall_score"])}</span>'
             f'{theme.score_bar(scores, animate=True)}'
@@ -36,11 +36,22 @@ def _specimen() -> str:
         )
     return (
         '<div class="ah-specimen">'
-        f'<div class="ah-specimen-head"><b>{EXAMPLE_JOB}</b><span>Example with made-up applicants</span></div>'
+        f'<div class="ah-specimen-head"><b>{EXAMPLE_JOB}</b><span class="ah-pill">Made-up data</span></div>'
         + "".join(rows)
-        + '<div class="ah-spec-foot">Each bar is split into four parts. A longer filled part means that part scored higher.</div>'
+        + theme.score_key()
+        + '<div class="ah-spec-foot">Best match first. A longer filled part means that part scored higher.</div>'
         '</div>'
     )
+
+
+def _master_bar() -> str:
+    """The four parts at full length, to show how much each counts toward the total of 100."""
+    segs = "".join(
+        f'<span class="ah-bar-seg t{i}" style="flex:{weight} 1 0"><i style="width:100%"></i></span>'
+        for i, (_k, _n, weight) in enumerate(FACTORS, start=1)
+    )
+    label = ", ".join(f"{name} {weight}" for _k, name, weight in FACTORS)
+    return f'<div class="ah-bar tall" role="img" aria-label="A full score of 100 is made of: {label}">{segs}</div>'
 
 
 def _factor_cards() -> str:
@@ -66,34 +77,52 @@ def _go(page: str):
 
 
 def render():
-    left, right = st.columns([1.05, 1], gap="large")
+    with st.container(key="hero"):
+        left, right = st.columns([1.05, 1], gap="large", vertical_alignment="center")
 
-    with left:
-        st.markdown(
-            '<div class="ah-hero"><h1>See why each applicant ranks where they do.</h1>'
-            "<p>Candidates upload a resume and apply. Recruiters get a ranked list, with every score broken into four parts. "
-            "The software sorts the list; a person makes every hiring decision.</p></div>",
-            unsafe_allow_html=True,
-        )
-        b1, b2, _ = st.columns([1.3, 1, 1])
-        with b1:
-            if st.button("Create free account", key="home_signup", type="primary", use_container_width=True):
-                _go("Sign Up")
-        with b2:
-            if st.button("Log in", key="home_login", use_container_width=True):
-                _go("Login")
+        with left:
+            st.markdown(
+                '<div class="ah-hero"><h1>See why each applicant ranks where they do.</h1>'
+                "<p>Candidates upload a resume and apply. Recruiters get a ranked list, with every score broken into four parts. "
+                "The software sorts the list; a person makes every hiring decision.</p></div>",
+                unsafe_allow_html=True,
+            )
+            b1, b2, _ = st.columns([1.5, 1, .6])
+            with b1:
+                if st.button("Create free account", key="home_signup", type="primary", use_container_width=True):
+                    _go("Sign Up")
+            with b2:
+                if st.button("Log in", key="home_login", use_container_width=True):
+                    _go("Login")
 
-    with right:
-        st.markdown(_specimen(), unsafe_allow_html=True)
+        with right:
+            st.markdown(_specimen(), unsafe_allow_html=True)
 
-    st.markdown('<div class="ah-h2" style="margin-top:3.25rem">How a score is built</div>', unsafe_allow_html=True)
+    theme.section_title("How a score is built")
     st.markdown(
-        '<p class="ah-note">Every application gets a score from 0 to 100, made of four parts that count for different amounts.</p>'
+        '<p class="ah-note">Every application gets a score from 0 to 100. It is made of four parts that count for different amounts, '
+        "and each part keeps its own colour wherever you see a score.</p>"
+        + _master_bar()
         + _factor_cards(),
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="ah-h2" style="margin-top:3rem">From job post to decision</div>', unsafe_allow_html=True)
+    theme.section_title("Built for both sides of the table")
+    st.markdown(
+        '<div class="ah-split">'
+        '<div class="ah-card"><h3>If you are applying</h3><ul>'
+        "<li>Upload one resume, then apply to as many jobs as you like.</li>"
+        "<li>See your score for each job, the skills we found, and the skills the job asked for that we did not.</li>"
+        "<li>Delete your account and all your data whenever you want.</li></ul></div>"
+        '<div class="ah-card"><h3>If you are hiring</h3><ul>'
+        "<li>Post a job with the skills and years of experience it needs.</li>"
+        "<li>Open any applicant to see how each of the four parts added up.</li>"
+        "<li>Shortlist or reject, and send an email from a template.</li></ul></div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    theme.section_title("From job post to decision")
     st.markdown(
         '<ol class="ah-steps">'
         "<li><b>A recruiter posts a job</b><span>with the skills and years of experience it needs.</span></li>"
@@ -104,7 +133,7 @@ def render():
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="ah-h2" style="margin-top:3rem">Ready to try it?</div>', unsafe_allow_html=True)
+    theme.section_title("Ready to try it?")
     st.markdown('<p class="ah-note">Creating an account is free. Candidates must be 18 or older.</p>', unsafe_allow_html=True)
     c1, c2, _ = st.columns([1.3, 1, 2])
     with c1:
