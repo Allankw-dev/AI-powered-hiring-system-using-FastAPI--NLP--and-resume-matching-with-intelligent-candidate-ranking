@@ -120,7 +120,7 @@ def _applicants_tab(jobs: list):
 
     candidates = response.json()
     if not candidates:
-        theme.empty_state("No applicants yet", "Applications appear here, best match first, as soon as candidates apply.")
+        theme.empty_state("No applicants yet", "Applications appear here, best match first, as soon as candidates apply.", "search")
         return
 
     groups = {
@@ -255,7 +255,7 @@ def render():
         st.error("Access denied. Admin only.")
         return
 
-    theme.page_header("Admin panel", "Review applicants, best match first, and manage the jobs candidates see.")
+    theme.page_header("Admin panel", "Review applicants, best match first, and manage the jobs candidates see.", illustration="recruiter")
 
     jobs_response = list_jobs()
     jobs = jobs_response.json() if jobs_response.status_code == 200 else []
