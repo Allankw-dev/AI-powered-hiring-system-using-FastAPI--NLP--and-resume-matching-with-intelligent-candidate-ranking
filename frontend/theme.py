@@ -64,7 +64,29 @@ _CSS = """
 }
 
 /* ───────── Base ───────── */
-.stApp, [data-testid="stAppViewContainer"] { background: var(--mist) !important; color: var(--ink); font-family: var(--body); }
+.stApp { background: var(--mist) !important; color: var(--ink); font-family: var(--body); }
+/* The view container is fixed to the window while the page scrolls inside it, so these layers stay put: a soft lagoon wash top right,
+   a soft marigold wash bottom left, and very faint ruled lines like a ledger page. On wide screens a faint cluster of score-bar shapes
+   fills the empty right margin. Decorative only; text keeps full contrast over all of it. */
+[data-testid="stAppViewContainer"] {
+    background:
+        radial-gradient(900px 520px at 100% 0%, rgba(15,124,150,.14), transparent 70%),
+        radial-gradient(760px 460px at 0% 100%, rgba(242,177,52,.13), transparent 70%),
+        repeating-linear-gradient(180deg, transparent 0 55px, rgba(16,38,59,.035) 55px 56px),
+        var(--mist) !important;
+    color: var(--ink); font-family: var(--body);
+}
+@media (min-width: 1500px) {
+    [data-testid="stAppViewContainer"] {
+        background:
+            url("__BG__") right top / auto 900px no-repeat,
+            radial-gradient(900px 520px at 100% 0%, rgba(15,124,150,.14), transparent 70%),
+            radial-gradient(760px 460px at 0% 100%, rgba(242,177,52,.13), transparent 70%),
+            repeating-linear-gradient(180deg, transparent 0 55px, rgba(16,38,59,.035) 55px 56px),
+            var(--mist) !important;
+    }
+}
+[data-testid="stMain"] { background: transparent !important; }
 .stApp p, .stApp li, .stApp label, .stApp input, .stApp textarea, .stApp button, .stApp select { font-family: var(--body); }
 [data-testid="stMainBlockContainer"], .block-container { max-width: 1160px; padding: 1.1rem 1.5rem 3rem; }
 
@@ -383,9 +405,22 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
 </style>
 """
 
+def _background_uri() -> str:
+    """A faint cluster of rounded bars (the score-bar motif) as an inline SVG data URI, in the four part colours."""
+    from urllib.parse import quote
+    pills = [  # (x, y, width, colour, opacity)
+        (1000, 38, 270, "#0F7C96", .10), (1110, 82, 230, "#2FA36B", .10), (1170, 126, 200, "#F2B134", .17),
+        (1040, 170, 170, "#6B7F94", .10), (930, 214, 120, "#0F7C96", .07),
+        (1250, 300, 190, "#0F7C96", .06), (1300, 344, 140, "#F2B134", .10),
+    ]
+    rects = "".join(f"<rect x='{x}' y='{y}' width='{w}' height='28' rx='14' fill='{c}' fill-opacity='{o}'/>" for x, y, w, c, o in pills)
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900'>{rects}</svg>"
+    return "data:image/svg+xml," + quote(svg, safe="")  # fully percent-encoded, so it is safe inside CSS and HTML
+
+
 def apply() -> None:
     """Inject the stylesheet (call once per script run, before drawing anything)."""
-    st.markdown(_CSS, unsafe_allow_html=True)
+    st.markdown(_CSS.replace("__BG__", _background_uri()), unsafe_allow_html=True)
 
 
 # ───────────────────────── small helpers ─────────────────────────
