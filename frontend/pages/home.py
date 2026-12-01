@@ -78,6 +78,7 @@ def _go(page: str):
 
 def render():
     with st.container(key="hero"):
+        st.markdown(theme.decor(), unsafe_allow_html=True)
         left, right = st.columns([1.05, 1], gap="large", vertical_alignment="center")
 
         with left:
@@ -110,11 +111,11 @@ def render():
     theme.section_title("Built for both sides of the table")
     st.markdown(
         '<div class="ah-split">'
-        '<div class="ah-card"><h3>If you are applying</h3><ul>'
+        '<div class="ah-card">' + theme.art("candidate") + '<h3>If you are applying</h3><ul>'
         "<li>Upload one resume, then apply to as many jobs as you like.</li>"
         "<li>See your score for each job, the skills we found, and the skills the job asked for that we did not.</li>"
         "<li>Delete your account and all your data whenever you want.</li></ul></div>"
-        '<div class="ah-card"><h3>If you are hiring</h3><ul>'
+        '<div class="ah-card">' + theme.art("recruiter") + '<h3>If you are hiring</h3><ul>'
         "<li>Post a job with the skills and years of experience it needs.</li>"
         "<li>Open any applicant to see how each of the four parts added up.</li>"
         "<li>Shortlist or reject, and send an email from a template.</li></ul></div>"

@@ -5,7 +5,7 @@ from api import list_jobs, my_applications, error_message
 
 
 def render():
-    theme.page_header("Your applications", "Each job you applied for, with your score and what was found in your resume.")
+    theme.page_header("Your applications", "Each job you applied for, with your score and what was found in your resume.", illustration="plane")
 
     if not st.session_state.get("token"):
         st.warning("Please log in first.")
@@ -18,7 +18,7 @@ def render():
 
     apps = apps_response.json()
     if not apps:
-        theme.empty_state("You have not applied yet", "Browse the open jobs and apply with one of your resumes. Your applications will be listed here.")
+        theme.empty_state("You have not applied yet", "Browse the open jobs and apply with one of your resumes. Your applications will be listed here.", "plane")
         if st.button("Browse jobs", key="apps_browse", type="primary"):
             st.session_state.page = "Jobs"
             st.rerun()

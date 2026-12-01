@@ -24,7 +24,7 @@ def _flag_text(flag: str) -> str:
 
 
 def render():
-    theme.page_header("Upload resume", "Upload a PDF or text file. We read it to find your skills and years of experience.")
+    theme.page_header("Upload resume", "Upload a PDF or text file. We read it to find your skills and years of experience.", illustration="sheet")
 
     if not st.session_state.get("token"):
         st.warning("Please log in first.")
@@ -65,7 +65,7 @@ def render():
 
     resumes = response.json()
     if not resumes:
-        theme.empty_state("No resumes yet", "Upload one above. You need at least one before you can apply for a job.")
+        theme.empty_state("No resumes yet", "Upload one above. You need at least one before you can apply for a job.", "sheet")
         return
 
     kinds = {"verified": "shortlisted", "flagged": "pending"}

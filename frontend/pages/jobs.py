@@ -26,10 +26,10 @@ def render():
         st.stop()
 
     jobs = response.json()
-    theme.page_header("Open jobs", "Choose a resume and apply. Your application is scored against the job when you send it.")
+    theme.page_header("Open jobs", "Choose a resume and apply. Your application is scored against the job when you send it.", illustration="search")
 
     if not jobs:
-        theme.empty_state("No jobs are open right now", "New jobs show up here as soon as a recruiter posts them. Check back soon.")
+        theme.empty_state("No jobs are open right now", "New jobs show up here as soon as a recruiter posts them. Check back soon.", "search")
         st.stop()
 
     resume_response = my_resumes()
@@ -52,7 +52,7 @@ def render():
     st.caption(f"Showing {len(shown)} of {theme.plural(len(jobs), 'job')}.")
 
     if not shown:
-        theme.empty_state("No jobs match your search", "Try a shorter search, or clear the box to see every open job.")
+        theme.empty_state("No jobs match your search", "Try a shorter search, or clear the box to see every open job.", "search")
 
     for job in shown:
         job_id = job["id"]

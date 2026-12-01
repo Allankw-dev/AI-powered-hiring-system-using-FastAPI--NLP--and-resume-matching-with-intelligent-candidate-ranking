@@ -37,6 +37,7 @@ def render():
         f"Hello, {first_name}" if first_name else "Dashboard",
         f"You have uploaded {theme.plural(len(resumes), 'resume')} and sent {theme.plural(len(apps), 'application')}. "
         f"{theme.plural(len(jobs), 'job')} {'is' if len(jobs) == 1 else 'are'} open.",
+        illustration="candidate",
     )
 
     answered = sum(1 for a in apps if str(a.get("status", "")).lower() in ("shortlisted", "rejected"))
@@ -49,6 +50,7 @@ def render():
         theme.empty_state(
             "Start with your resume",
             "Every application is scored against the job using your resume, so upload it before you apply.",
+            "sheet",
         )
         if st.button("Upload resume", key="dash_upload", type="primary"):
             _go("Upload Resume")
@@ -56,6 +58,7 @@ def render():
         theme.empty_state(
             "Find a job to apply for",
             "Pick an open job and choose which resume to send. You will see your score for it straight away.",
+            "search",
         )
         if st.button("Browse jobs", key="dash_browse", type="primary"):
             _go("Jobs")

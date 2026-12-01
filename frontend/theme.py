@@ -322,6 +322,55 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
     .ah-score-line .ah-score { min-width: 3.4rem; }
 }
 
+
+/* ───────── Illustrations and motion ───────── */
+.ah-art { flex: none; line-height: 0; }
+.ah-art svg { display: block; width: 100%; height: auto; }
+.ah-head-split { display: flex; align-items: center; justify-content: space-between; gap: 2rem; margin-bottom: 1.75rem; }
+.ah-head-split .ah-head { margin-bottom: 0; }
+.ah-head-split .ah-art { width: min(230px, 28%); }
+.ah-empty { display: flex; align-items: center; gap: 1.5rem; }
+.ah-empty .ah-art { width: 120px; }
+.ah-empty .txt { flex: 1; min-width: 0; }
+.ah-split .ah-art { width: 100%; max-width: 260px; margin: 0 0 .9rem; }
+
+/* decorative bars behind the hero and the sign-in panel */
+.st-key-hero, .st-key-auth_aside { position: relative; overflow: hidden; }
+.st-key-hero > div, .st-key-auth_aside > div { position: relative; z-index: 1; }
+.st-key-hero [data-testid="stElementContainer"]:has(.ah-decor), .st-key-auth_aside [data-testid="stElementContainer"]:has(.ah-decor) { position: absolute; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; }
+.ah-decor { position: absolute; inset: 0; line-height: 0; }
+.ah-decor svg { width: 100%; height: 100%; display: block; }
+.ah-decor rect { animation: ah-drift 11s ease-in-out infinite alternate; }
+.ah-decor rect:nth-child(2n) { animation-duration: 14s; animation-delay: -4s; }
+.ah-decor rect:nth-child(3n) { animation-duration: 17s; animation-delay: -9s; }
+@keyframes ah-drift { from { transform: translateX(-18px); } to { transform: translateX(22px); } }
+
+@keyframes ah-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ah-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes ah-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ah-pulse { 0% { box-shadow: 0 0 0 0 rgba(11,106,130,.45); } 70% { box-shadow: 0 0 0 9px rgba(11,106,130,0); } 100% { box-shadow: 0 0 0 0 rgba(11,106,130,0); } }
+
+[data-testid="stMainBlockContainer"] { animation: ah-fade .35s ease-out both; }
+.ah-hero h1 { animation: ah-rise .7s cubic-bezier(.2,.7,.2,1) both; }
+.ah-hero p { animation: ah-rise .7s .12s cubic-bezier(.2,.7,.2,1) both; }
+.ah-specimen { animation: ah-rise .8s .15s cubic-bezier(.2,.7,.2,1) both, ah-float 8s 1.2s ease-in-out infinite; box-shadow: 0 18px 40px rgba(6, 40, 52, .28); }
+.ah-spec-row { animation: ah-rise .6s cubic-bezier(.2,.7,.2,1) both; }
+.ah-spec-row:nth-of-type(1) { animation-delay: .45s; } .ah-spec-row:nth-of-type(2) { animation-delay: .6s; }
+.ah-spec-row:nth-of-type(3) { animation-delay: .75s; } .ah-spec-row:nth-of-type(4) { animation-delay: .9s; }
+.ah-factor, .ah-card, [class*="st-key-jobcard_"], [class*="st-key-cand_"] { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.ah-factor:hover, .ah-cards .ah-card:hover, [class*="st-key-jobcard_"]:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(16, 38, 59, .10); }
+.ah-journey li.now::before { animation: ah-pulse 2.4s ease-out infinite; }
+.ah-cards .ah-card { animation: ah-rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.ah-cards .ah-card:nth-child(2) { animation-delay: .08s; } .ah-cards .ah-card:nth-child(3) { animation-delay: .16s; }
+.ah-cards .ah-card:nth-child(n+4) { animation-delay: .24s; }
+.ah-cards .ah-bar-seg i { animation: ah-fill .9s .2s cubic-bezier(.2,.7,.2,1) both; }
+.stApp [data-testid^="stBaseButton-"]:active { transform: translateY(1px); }
+
+@media (max-width: 720px) {
+    .ah-head-split .ah-art { display: none; }
+    .ah-empty .ah-art { width: 84px; }
+}
+
 /* ───────── Accessibility: visible keyboard focus and calm motion ───────── */
 .stApp button:focus-visible, .stApp a:focus-visible, .stApp input:focus-visible, .stApp textarea:focus-visible,
 .stApp [role="tab"]:focus-visible, .stApp [data-baseweb="select"]:focus-within,
@@ -467,18 +516,95 @@ def journey(resumes: int, applications: int, answered: int) -> str:
     return f'<ol class="ah-journey" aria-label="Your progress">{"".join(items)}</ol>'
 
 
+# ───────────────────────── illustrations (original, inline SVG, decorative) ─────────────────────────
+_PERSON_CANDIDATE = (
+    '<svg viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg" focusable="false">'
+    '<circle cx="120" cy="96" r="80" fill="#D9EEF3"/>'
+    '<rect x="136" y="38" width="84" height="112" rx="10" fill="#B7D6DE"/>'
+    '<rect x="131" y="32" width="84" height="112" rx="10" fill="#FFFFFF"/>'
+    '<circle cx="152" cy="58" r="10" fill="#F2B134"/>'
+    '<rect x="168" y="52" width="36" height="5" rx="2.5" fill="#9DB2BB"/><rect x="168" y="62" width="24" height="5" rx="2.5" fill="#C5D4DA"/>'
+    '<rect x="143" y="80" width="62" height="5" rx="2.5" fill="#C5D4DA"/><rect x="143" y="91" width="52" height="5" rx="2.5" fill="#C5D4DA"/>'
+    '<rect x="143" y="102" width="58" height="5" rx="2.5" fill="#C5D4DA"/>'
+    '<rect x="143" y="120" width="26" height="9" rx="4.5" fill="#0F7C96"/><rect x="171" y="120" width="15" height="9" rx="4.5" fill="#2FA36B"/>'
+    '<rect x="188" y="120" width="11" height="9" rx="4.5" fill="#F2B134"/>'
+    '<circle cx="208" cy="36" r="13" fill="#2FA36B"/><path d="M201 36l5 5 9-10" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<rect x="50" y="150" width="14" height="24" rx="6" fill="#10263B"/><rect x="72" y="150" width="14" height="24" rx="6" fill="#10263B"/>'
+    '<path d="M44 152v-40a24 24 0 0 1 24-24h0a24 24 0 0 1 24 24v40z" fill="#0F7C96"/>'
+    '<path d="M86 104l38-16" stroke="#8D5A3B" stroke-width="9" stroke-linecap="round"/>'
+    '<circle cx="68" cy="66" r="17" fill="#8D5A3B"/><path d="M51 64a17 17 0 0 1 34 0c-6-8-26-9-34 0z" fill="#10263B"/>'
+    '</svg>'
+)
+_PERSON_RECRUITER = (
+    '<svg viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg" focusable="false">'
+    '<circle cx="120" cy="96" r="80" fill="#FDF1D6"/>'
+    '<rect x="26" y="36" width="124" height="112" rx="10" fill="#EBD9A8"/>'
+    '<rect x="21" y="30" width="124" height="112" rx="10" fill="#FFFFFF"/>'
+    '<circle cx="42" cy="54" r="9" fill="#D9EEF3"/><rect x="58" y="50" width="30" height="5" rx="2.5" fill="#9DB2BB"/>'
+    '<rect x="94" y="49" width="34" height="8" rx="4" fill="#0F7C96"/><rect x="130" y="49" width="6" height="8" rx="3" fill="#2FA36B"/>'
+    '<circle cx="42" cy="84" r="9" fill="#DDF3E7"/><rect x="58" y="80" width="30" height="5" rx="2.5" fill="#9DB2BB"/>'
+    '<rect x="94" y="79" width="26" height="8" rx="4" fill="#0F7C96"/><rect x="122" y="79" width="10" height="8" rx="4" fill="#2FA36B"/>'
+    '<circle cx="42" cy="114" r="9" fill="#E3E9EE"/><rect x="58" y="110" width="30" height="5" rx="2.5" fill="#9DB2BB"/>'
+    '<rect x="94" y="109" width="16" height="8" rx="4" fill="#0F7C96"/><rect x="112" y="109" width="8" height="8" rx="4" fill="#F2B134"/>'
+    '<rect x="176" y="150" width="14" height="24" rx="6" fill="#10263B"/><rect x="198" y="150" width="14" height="24" rx="6" fill="#10263B"/>'
+    '<path d="M170 152v-40a24 24 0 0 1 24-24h0a24 24 0 0 1 24 24v40z" fill="#10263B"/>'
+    '<path d="M194 92l6 14 8-14z" fill="#fff"/>'
+    '<path d="M174 108l-22-6" stroke="#C68B59" stroke-width="9" stroke-linecap="round"/>'
+    '<circle cx="136" cy="96" r="17" fill="#FFFFFF" fill-opacity=".75" stroke="#10263B" stroke-width="5"/>'
+    '<path d="M148 108l12 12" stroke="#10263B" stroke-width="6" stroke-linecap="round"/>'
+    '<circle cx="194" cy="66" r="17" fill="#C68B59"/><path d="M177 64a17 17 0 0 1 34 0c-6-8-26-9-34 0z" fill="#10263B"/>'
+    '</svg>'
+)
+_ICON_SHEET = (
+    '<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg" focusable="false"><circle cx="60" cy="46" r="40" fill="#D9EEF3"/>'
+    '<rect x="38" y="14" width="46" height="60" rx="7" fill="#B7D6DE"/><rect x="34" y="10" width="46" height="60" rx="7" fill="#fff"/>'
+    '<rect x="42" y="22" width="30" height="5" rx="2.5" fill="#C5D4DA"/><rect x="42" y="33" width="22" height="5" rx="2.5" fill="#C5D4DA"/>'
+    '<circle cx="82" cy="64" r="14" fill="#F2B134"/><path d="M82 57v14M75 64h14" stroke="#10263B" stroke-width="3.2" stroke-linecap="round"/></svg>'
+)
+_ICON_PLANE = (
+    '<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg" focusable="false"><circle cx="60" cy="46" r="40" fill="#DDF3E7"/>'
+    '<path d="M18 62c14 2 22-10 34-8" stroke="#2FA36B" stroke-width="3" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/>'
+    '<path d="M104 22L52 44l14 6 6 16z" fill="#0F7C96"/><path d="M104 22L66 50l6 16 8-12z" fill="#0B6A82"/></svg>'
+)
+_ICON_SEARCH = (
+    '<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg" focusable="false"><circle cx="60" cy="46" r="40" fill="#FDF1D6"/>'
+    '<rect x="26" y="20" width="52" height="8" rx="4" fill="#fff"/><rect x="26" y="34" width="40" height="8" rx="4" fill="#fff"/><rect x="26" y="48" width="46" height="8" rx="4" fill="#fff"/>'
+    '<circle cx="76" cy="52" r="15" fill="#fff" fill-opacity=".7" stroke="#10263B" stroke-width="5"/><path d="M87 63l13 13" stroke="#10263B" stroke-width="6" stroke-linecap="round"/></svg>'
+)
+ART = {"candidate": _PERSON_CANDIDATE, "recruiter": _PERSON_RECRUITER, "sheet": _ICON_SHEET, "plane": _ICON_PLANE, "search": _ICON_SEARCH}
+
+
+def art(name: str) -> str:
+    """A decorative illustration. Hidden from screen readers; the text next to it carries the meaning."""
+    svg = ART.get(name, "")
+    return f'<div class="ah-art" aria-hidden="true">{svg}</div>' if svg else ""
+
+
+def decor() -> str:
+    """Soft pill shapes (the score-bar motif) that drift slowly behind the hero and sign-in panel."""
+    bars = [  # kept to the edges so they never sit behind text or buttons
+        (440, 6, 300, "#fff", .10), (800, 6, 250, "#F2B134", .38), (-70, 8, 250, "#fff", .08),
+        (330, 566, 300, "#fff", .10), (700, 566, 240, "#2FA36B", .50), (-60, 566, 230, "#F2B134", .30), (990, 566, 230, "#fff", .10),
+    ]
+    rects = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="30" rx="15" fill="{c}" fill-opacity="{o}"/>' for x, y, w, c, o in bars)
+    return f'<div class="ah-decor" aria-hidden="true"><svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" focusable="false">{rects}</svg></div>'
+
+
 # ───────────────────────── page-level components ─────────────────────────
-def page_header(title: str, intro: str = "") -> None:
+def page_header(title: str, intro: str = "", illustration: str = "") -> None:
     intro_html = f"<p>{esc(intro)}</p>" if intro else ""
-    st.markdown(f'<div class="ah-head"><h1>{esc(title)}</h1>{intro_html}</div>', unsafe_allow_html=True)
+    head = f'<div class="ah-head"><h1>{esc(title)}</h1>{intro_html}</div>'
+    if illustration:
+        head = f'<div class="ah-head-split">{head}{art(illustration)}</div>'
+    st.markdown(head, unsafe_allow_html=True)
 
 
 def section_title(text: str) -> None:
     st.markdown(f'<div class="ah-h2">{esc(text)}</div>', unsafe_allow_html=True)
 
 
-def empty_state(title: str, body: str) -> None:
-    st.markdown(f'<div class="ah-empty"><b>{esc(title)}</b><p>{esc(body)}</p></div>', unsafe_allow_html=True)
+def empty_state(title: str, body: str, illustration: str = "") -> None:
+    st.markdown(f'<div class="ah-empty">{art(illustration)}<div class="txt"><b>{esc(title)}</b><p>{esc(body)}</p></div></div>', unsafe_allow_html=True)
 
 
 def auth_header(title: str, intro: str = "") -> None:
@@ -490,6 +616,7 @@ def auth_aside(headline: str, body: str) -> None:
     """The lagoon panel beside the sign-in and sign-up forms (hidden on phones so the form comes first)."""
     example = {"overall_score": 82, "semantic_score": 80, "skills_score": 100, "experience_score": 75, "verification_score": 70}
     with st.container(key="auth_aside"):
+        st.markdown(decor(), unsafe_allow_html=True)
         st.markdown(
             f'<div class="ah-aside"><h2>{esc(headline)}</h2><p>{esc(body)}</p>'
             f'<div class="mini"><span>Example score, made-up applicant</span>{score_bar(example, animate=True)}</div></div>',
