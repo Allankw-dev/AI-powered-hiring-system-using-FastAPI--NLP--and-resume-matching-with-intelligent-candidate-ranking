@@ -393,6 +393,109 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
     .ah-empty .ah-art { width: 84px; }
 }
 
+/* ───────── Neumorphic layer: soft raised and pressed-in surfaces on one tone ─────────
+   Everything shares the page tone; light comes from the top left. Raised = clickable or a card, pressed-in = a field, a track or a
+   selected item. Because soft shadows alone are hard to see, fields keep a 3:1 border, the main actions keep solid colour, selected
+   items also change fill or outline (never shadow only), and "more contrast" mode adds real borders. */
+:root {
+    --base: #E6ECF0;
+    --sd: rgba(128, 150, 168, .55);
+    --sl: rgba(255, 255, 255, .95);
+    --mist: var(--base);
+    --surface: var(--base);
+    --track: #D5DEE4;
+    --rule: #CBD6DD;
+    --field-border: #6A7F8E;
+    --r-panel: 28px;
+    --r-card: 22px;
+    --r-control: 14px;
+    --raised: 9px 9px 20px var(--sd), -9px -9px 20px var(--sl);
+    --raised-sm: 5px 5px 11px var(--sd), -5px -5px 11px var(--sl);
+    --raised-xs: 3px 3px 7px var(--sd), -3px -3px 7px var(--sl);
+    --inset: inset 6px 6px 12px var(--sd), inset -6px -6px 12px var(--sl);
+    --inset-sm: inset 3px 3px 7px var(--sd), inset -3px -3px 7px var(--sl);
+}
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: var(--base) !important; }
+
+/* cards and panels: raised */
+.ah-card, .ah-factor, .ah-panel, .ah-journey li, [data-testid="stForm"], [data-testid="stExpander"] details,
+[class*="st-key-jobcard_"], [class*="st-key-cand_"] {
+    background: var(--base); box-shadow: var(--raised); border: 1px solid rgba(255, 255, 255, .6);
+}
+.ah-card, .ah-factor, .ah-panel, [data-testid="stForm"], [class*="st-key-jobcard_"] { border-radius: var(--r-card); }
+[class*="st-key-cand_"] { border-radius: 20px; box-shadow: var(--raised-sm); }
+[class*="st-key-cand_"]:hover { border-color: rgba(255, 255, 255, .6); }
+[class*="st-key-cand_sel_"] { box-shadow: var(--inset-sm); border: 2px solid var(--lagoon-deep); background: var(--base); padding: calc(.75rem - 1px) calc(.85rem - 1px); }
+[class*="st-key-jobcard_"] [data-testid="stExpander"] details { box-shadow: var(--inset-sm); border: 0; border-radius: 16px; margin-top: .75rem; }
+.ah-factor { border-top-width: 6px; border-top-color: var(--lagoon); }
+.ah-factor.t2 { border-top-color: var(--leaf); } .ah-factor.t3 { border-top-color: var(--marigold); } .ah-factor.t4 { border-top-color: var(--slate); }
+.ah-factor:hover, .ah-cards .ah-card:hover, [class*="st-key-jobcard_"]:hover { box-shadow: 12px 12px 26px var(--sd), -12px -12px 26px var(--sl); }
+.ah-empty { background: var(--base); border: 0; box-shadow: var(--inset); border-radius: var(--r-card); }
+.ah-journey li.now { box-shadow: var(--inset-sm); border: 2px solid var(--lagoon-deep); }
+.ah-journey li::before { box-shadow: var(--raised-xs); }
+.ah-journey li.done::before, .ah-journey li.now::before { box-shadow: none; }
+
+/* hero and sign-in panel: raised colour blocks */
+.st-key-hero, .st-key-auth_aside { box-shadow: 14px 14px 30px var(--sd), -12px -12px 26px var(--sl); border-radius: var(--r-panel); }
+.ah-specimen, .ah-aside .mini { background: #F4F8FA; border-radius: 20px; }
+
+/* top bar: the menu sits in a pressed-in tray, the chosen page is a raised dark pill */
+.st-key-topbar [data-testid="stRadioGroup"] { background: var(--base); box-shadow: var(--inset-sm); border-radius: 999px; padding: 5px; width: fit-content; max-width: 100%; }
+.st-key-topbar [data-testid="stRadioOption"]:hover { background: rgba(255, 255, 255, .55); }
+.st-key-topbar [data-testid="stRadioOption"][data-selected="true"] { background: var(--ink); box-shadow: 3px 3px 8px rgba(16, 38, 59, .38); }
+
+/* filter pills */
+.st-key-filters [data-testid="stRadioOption"] { background: var(--base); border: 0; box-shadow: var(--raised-xs); padding: .4rem 1rem; }
+.st-key-filters [data-testid="stRadioOption"][data-selected="true"] { background: var(--ink); box-shadow: inset 2px 2px 5px rgba(0, 0, 0, .45); }
+
+/* fields: pressed in, with a border that is easy to see */
+.stApp [data-testid="stTextInputRootElement"], .stApp [data-testid="stTextAreaRootElement"], .stApp [data-testid="stNumberInputContainer"],
+.stApp [data-baseweb="input"], .stApp [data-baseweb="textarea"], .stApp [data-baseweb="select"] > div, .stApp [data-testid="stSelectbox"] > div > div {
+    background: var(--base) !important; border: 1.5px solid var(--field-border) !important; border-radius: var(--r-control) !important; box-shadow: var(--inset-sm) !important;
+}
+.stApp [data-testid="stTextInputRootElement"]:focus-within, .stApp [data-testid="stTextAreaRootElement"]:focus-within, .stApp [data-testid="stNumberInputContainer"]:focus-within,
+.stApp [data-baseweb="input"]:focus-within, .stApp [data-baseweb="textarea"]:focus-within, .stApp [data-baseweb="select"] > div:focus-within, .stApp [data-testid="stSelectbox"] > div > div:focus-within {
+    border-color: var(--lagoon-deep) !important; box-shadow: var(--inset-sm), 0 0 0 2px var(--lagoon-deep) !important;
+}
+[data-testid="stFileUploaderDropzone"] { background: var(--base); border: 1.5px dashed var(--field-border); box-shadow: var(--inset-sm); border-radius: var(--r-card); }
+
+/* buttons: raised, and pressed in while held */
+.stApp [data-testid^="stBaseButton-"] { border-radius: var(--r-control); transition: box-shadow .15s, background-color .15s, color .15s; }
+.stApp [data-testid="stBaseButton-secondary"], .stApp [data-testid="stBaseButton-secondaryFormSubmit"], .stApp [data-testid="stBaseButton-secondaryDownload"], .stApp [data-testid="stBaseButton-primaryDownload"] {
+    background: var(--base); border: 1px solid rgba(16, 38, 59, .22); color: var(--lagoon-deeper); box-shadow: var(--raised-sm);
+}
+.stApp [data-testid="stBaseButton-secondary"]:hover, .stApp [data-testid="stBaseButton-secondaryFormSubmit"]:hover { background: var(--base); color: var(--ink); border-color: var(--lagoon-deep); box-shadow: 7px 7px 15px var(--sd), -7px -7px 15px var(--sl); }
+.stApp [data-testid="stBaseButton-secondary"]:active, .stApp [data-testid="stBaseButton-secondaryFormSubmit"]:active { box-shadow: var(--inset-sm); transform: none; }
+.stApp [data-testid="stBaseButton-primary"], .stApp [data-testid="stBaseButton-primaryFormSubmit"] { box-shadow: 5px 5px 12px rgba(11, 106, 130, .38), -4px -4px 10px var(--sl); }
+.stApp [data-testid="stBaseButton-primary"]:active, .stApp [data-testid="stBaseButton-primaryFormSubmit"]:active { box-shadow: inset 3px 3px 8px rgba(0, 0, 0, .35); transform: none; }
+.stApp [data-testid="stBaseButton-tertiary"] { box-shadow: none; }
+.st-key-hero [data-testid="stBaseButton-primary"] { box-shadow: 5px 5px 12px rgba(6, 40, 52, .35), -3px -3px 9px rgba(255, 255, 255, .25); }
+.st-key-hero [data-testid="stBaseButton-secondary"], .st-key-hero [data-testid="stBaseButton-secondary"]:active { background: transparent; border: 1.5px solid #fff; color: #fff; box-shadow: none; }
+.st-key-hero [data-testid="stBaseButton-secondary"]:hover { background: rgba(255, 255, 255, .16); color: #fff; border-color: #fff; box-shadow: none; }
+
+/* score bars and gauges: a pressed-in groove with the colour sitting in it */
+.ah-bar { height: 16px; }
+.ah-bar.tall { height: 26px; }
+.ah-bar-seg, .ah-gauge { background: var(--track); box-shadow: inset 2px 2px 4px var(--sd), inset -2px -2px 4px var(--sl); }
+.ah-gauge { height: 12px; }
+.ah-bar-seg i, .ah-gauge i { box-shadow: 1px 1px 3px rgba(16, 38, 59, .30); }
+.ah-specimen .ah-bar-seg, .ah-aside .mini .ah-bar-seg { background: #DCE5EA; }
+
+/* badges, tiles, chips */
+.ah-badge, .ah-tile, .ah-avatar { box-shadow: var(--raised-xs); }
+.ah-chip { box-shadow: inset 1px 1px 3px rgba(128, 150, 168, .45), inset -1px -1px 3px rgba(255, 255, 255, .7); }
+.ah-pill { box-shadow: none; }
+.ah-skill { box-shadow: inset 1px 1px 3px rgba(128, 150, 168, .35), inset -1px -1px 3px rgba(255, 255, 255, .6); }
+.ah-skill.miss { box-shadow: none; }
+
+/* people with "more contrast" turned on get real borders instead of relying on shadows */
+@media (prefers-contrast: more) {
+    .ah-card, .ah-factor, .ah-panel, .ah-journey li, [data-testid="stForm"], [data-testid="stExpander"] details,
+    [class*="st-key-jobcard_"], [class*="st-key-cand_"], .ah-empty { border: 2px solid var(--ink) !important; }
+    .stApp [data-testid="stBaseButton-secondary"], .stApp [data-testid="stBaseButton-secondaryFormSubmit"] { border: 2px solid var(--ink); }
+    .ah-bar-seg, .ah-gauge { outline: 1px solid var(--ink); }
+}
+
 /* ───────── Accessibility: visible keyboard focus and calm motion ───────── */
 .stApp button:focus-visible, .stApp a:focus-visible, .stApp input:focus-visible, .stApp textarea:focus-visible,
 .stApp [role="tab"]:focus-visible, .stApp [data-baseweb="select"]:focus-within,
