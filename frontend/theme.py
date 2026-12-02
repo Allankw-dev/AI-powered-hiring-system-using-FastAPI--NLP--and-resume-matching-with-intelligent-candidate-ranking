@@ -496,6 +496,30 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
     .ah-bar-seg, .ah-gauge { outline: 1px solid var(--ink); }
 }
 
+/* ───────── Scenery: hills, acacia trees, a soft sun and drifting clouds (all drawn in code) ─────────
+   The view container is fixed to the window, so the landscape stays put while the page scrolls over it. */
+[data-testid="stAppViewContainer"] {
+    background:
+        url("__LAND__") center bottom / max(100%, 1100px) auto no-repeat,
+        url("__SUN__") right 5% top 3% / clamp(130px, 15vw, 210px) auto no-repeat,
+        var(--base) !important;
+}
+[data-testid="stAppViewContainer"]::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: url("__CLOUDS__") 0 2vh / 1600px auto no-repeat; background-repeat: repeat-x; background-size: 1600px 300px; height: 190px; bottom: auto; opacity: .85;
+    animation: ah-clouds 180s linear infinite;
+}
+[data-testid="stMain"] { position: relative; z-index: 1; background: transparent !important; }
+@keyframes ah-clouds { from { background-position-x: 0; } to { background-position-x: 1600px; } }
+[data-testid="stMainBlockContainer"] { padding-bottom: 7rem; }
+/* the cookie notice and footer become raised panels so its text always sits on a plain surface, never on the artwork */
+.st-key-cookie_notice, [class*="st-key-cookie_notice"] { background: var(--base) !important; border: 1px solid rgba(255, 255, 255, .6) !important; border-radius: var(--r-card) !important; box-shadow: var(--raised-sm); }
+.st-key-site_footer { background: var(--base); border: 1px solid rgba(255, 255, 255, .6); border-radius: var(--r-card); box-shadow: var(--raised-sm); padding: 1rem 1.5rem .25rem; margin-top: 3rem; }
+@media (max-width: 720px) {
+    [data-testid="stAppViewContainer"] { background-size: auto 240px, 150px auto, auto !important; }
+    [data-testid="stMainBlockContainer"] { padding-bottom: 5rem; }
+}
+
 /* ───────── Accessibility: visible keyboard focus and calm motion ───────── */
 .stApp button:focus-visible, .stApp a:focus-visible, .stApp input:focus-visible, .stApp textarea:focus-visible,
 .stApp [role="tab"]:focus-visible, .stApp [data-baseweb="select"]:focus-within,
@@ -521,9 +545,51 @@ def _background_uri() -> str:
     return "data:image/svg+xml," + quote(svg, safe="")  # fully percent-encoded, so it is safe inside CSS and HTML
 
 
+def _svg_uri(svg: str) -> str:
+    from urllib.parse import quote
+    return "data:image/svg+xml," + quote(svg, safe="")  # fully percent-encoded: safe inside CSS and HTML
+
+
+def _scenery_uris() -> dict:
+    """Original background artwork, drawn in code (no image files, no outside hosts): layered hills with flat-topped acacia trees,
+    a soft sun, and drifting clouds in the score-bar shape. All colours are pale so text keeps its contrast."""
+    ns = "xmlns='http://www.w3.org/2000/svg'"
+
+    def acacia(x, y, s, col):
+        # a flat-topped acacia: slim trunk and three flattened canopy ellipses
+        return (
+            f"<g transform='translate({x} {y}) scale({s})' fill='{col}'>"
+            "<path d='M-6 0C-4-22-9-38-16-56L-4-58C0-40 6-22 8 0Z'/>"
+            "<ellipse cx='-2' cy='-62' rx='66' ry='13'/><ellipse cx='-34' cy='-53' rx='36' ry='9'/><ellipse cx='32' cy='-54' rx='40' ry='9'/></g>"
+        )
+
+    land = (
+        f"<svg {ns} viewBox='0 0 1440 420' preserveAspectRatio='xMidYMax slice'>"
+        "<path d='M0 230C200 160 380 205 560 182S900 128 1100 176 1340 160 1440 140V420H0Z' fill='#D6E6EC'/>"
+        + acacia(300, 196, .55, "#B7CFD8")
+        + "<path d='M0 300C220 238 420 292 640 262S1000 222 1200 272 1380 262 1440 250V420H0Z' fill='#CCE1E8'/>"
+        + acacia(1150, 262, .8, "#A9C6D0") + acacia(1260, 266, .5, "#A9C6D0")
+        + "<path d='M0 352C260 312 480 356 720 336S1120 300 1440 346V420H0Z' fill='#C9E3D6'/>"
+        + "</svg>"
+    )
+    sun = (
+        f"<svg {ns} viewBox='0 0 320 320'>"
+        "<circle cx='160' cy='160' r='158' fill='#F2B134' fill-opacity='.10'/><circle cx='160' cy='160' r='112' fill='#F2B134' fill-opacity='.16'/>"
+        "<circle cx='160' cy='160' r='66' fill='#F2B134' fill-opacity='.42'/></svg>"
+    )
+    pills = [(60, 40, 190, .70), (360, 96, 140, .55), (560, 26, 230, .65), (840, 88, 160, .55), (1020, 40, 210, .65), (1290, 100, 150, .55)]
+    clouds = f"<svg {ns} viewBox='0 0 1600 300'>" + "".join(
+        f"<rect x='{x}' y='{y}' width='{w}' height='30' rx='15' fill='#FFFFFF' fill-opacity='{o}'/>" for x, y, w, o in pills
+    ) + "</svg>"
+    return {"land": _svg_uri(land), "sun": _svg_uri(sun), "clouds": _svg_uri(clouds)}
+
+
 def apply() -> None:
     """Inject the stylesheet (call once per script run, before drawing anything)."""
-    st.markdown(_CSS.replace("__BG__", _background_uri()), unsafe_allow_html=True)
+    css = _CSS.replace("__BG__", _background_uri())
+    for key, uri in _scenery_uris().items():
+        css = css.replace(f"__{key.upper()}__", uri)
+    st.markdown(css, unsafe_allow_html=True)
 
 
 # ───────────────────────── small helpers ─────────────────────────

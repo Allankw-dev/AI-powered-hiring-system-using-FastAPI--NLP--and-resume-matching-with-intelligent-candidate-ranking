@@ -113,7 +113,7 @@ def render_cookie_notice():
     the two buttons are equally prominent. If tracking is ever added this MUST become an opt-in."""
     if st.session_state.get("cookie_notice_ok"):
         return
-    with st.container(border=True):
+    with st.container(border=True, key="cookie_notice"):
         st.markdown(
             "**Cookies:** this site uses one security cookie that it needs in order to work. "
             "There are no tracking or advertising cookies."
