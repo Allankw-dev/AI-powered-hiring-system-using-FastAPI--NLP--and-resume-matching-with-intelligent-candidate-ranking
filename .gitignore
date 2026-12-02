@@ -210,3 +210,5 @@ __marimo__/
 backend/.env
 backend/uploads/
 *.pdf
+!.env.example
+*.db
