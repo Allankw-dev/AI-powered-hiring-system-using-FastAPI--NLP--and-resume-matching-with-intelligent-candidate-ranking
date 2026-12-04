@@ -24,6 +24,8 @@ st.set_page_config(page_title="AI Hiring System", layout="wide")
 # GLOBAL STYLES (one stylesheet for the whole app: see theme.py)
 # ---------------------------
 theme.apply()
+if st.session_state.get("flat_style"):
+    st.markdown(theme.flat_css(), unsafe_allow_html=True)
 
 # ---------------------------
 # SESSION DEFAULTS
@@ -205,6 +207,10 @@ else:
     st.rerun()
 
 # Legal links and who runs the service, on every page
+st.toggle(
+    "Plain style", key="flat_style",
+    help="Turns off the soft shadows for a flatter look with clear borders. Your choice lasts until you close the tab.",
+)
 legal_pages.render_footer()
 
 # ---------------------------

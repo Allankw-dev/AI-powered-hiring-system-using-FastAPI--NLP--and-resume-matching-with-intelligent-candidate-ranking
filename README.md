@@ -24,7 +24,7 @@
 
 ### 🧠 AI-Powered Resume Analysis
 - **Text similarity** — TF-IDF (unigrams + bigrams) cosine similarity between resume and job, rescaled to 0–100
-- **Skill extraction** — ~100 skills with aliases and word-boundary matching (`java` ≠ `javascript`, `sql` ≠ `mysql`)
+- **Skill extraction** — 126 skills (technical and everyday business ones such as customer service or bookkeeping) with aliases and word-boundary matching (`java` ≠ `javascript`, `sql` ≠ `mysql`)
 - **Job-driven matching** — uses the job's own *required skills* and *minimum experience* fields
 - **Experience estimation** — explicit claims ("5+ years of experience") or merged date ranges; education dates are ignored
 - **Fraud checks** — keyword stuffing, inconsistent dates, very short resumes, missing contact info, the same CV used on two accounts
@@ -42,6 +42,12 @@ Applications are ranked per job (`ranking_position`). Admins can re-score a job'
 ### 👥 Roles
 - **Candidates** — sign up (18+, with explicit consent), upload resumes (PDF/TXT), apply, see their own matched/missing skills, manage their profile and picture, **download or delete all their data**
 - **Admins** — post jobs, review AI-ranked candidates (all jobs or one job), shortlist/reject, email candidates. Admins sign in with **password + emailed one-time code**.
+
+### 🧭 Transparency and review tools
+- **Candidates** see best-matching open jobs for their resume before applying, a timeline for every application, what would raise a score ("if you really have this skill…"), and can withdraw an application or delete an unused resume.
+- **Recruiters** get a plain-language summary of each score, side-by-side comparison of up to three applicants, search, paging, a per-job funnel, private notes and tags, a CSV export (spreadsheet-formula safe) and a **blind review** mode that hides names and emails.
+- **Plain style** switch in the footer turns off the soft shadows for a flatter, higher-contrast look.
+- New data (application timeline, recruiter notes) lives in two new tables, is included in "download my data" and is erased with the account.
 
 ### 🤖 Hira assistant
 Floating chat bubble powered by **Claude** (set `ANTHROPIC_API_KEY`) or **Gemini** as a fallback (`GEMINI_API_KEY`). It has no access to anyone's account or data. It is rate limited per visitor and has a daily cap.
@@ -194,10 +200,10 @@ Copy `backend/.env.example` and fill it in. Never commit the real `.env`.
 |------|-----------|
 | Auth | `POST /auth/signup` · `POST /auth/login` (candidates) · `POST /auth/admin/request-otp` · `POST /auth/admin/verify-otp` |
 | Password | `POST /password/forgot` · `POST /password/reset` |
-| Jobs | `GET /jobs/` · `GET /jobs/{id}` · `POST /jobs/` · `PUT /jobs/{id}` · `DELETE /jobs/{id}` (admin; 409 if it has applications) |
+| Jobs | `GET /jobs/recommended` (best fits for my resume) · `GET /jobs/` · `GET /jobs/{id}` · `POST /jobs/` · `PUT /jobs/{id}` · `DELETE /jobs/{id}` (admin; 409 if it has applications) |
 | Resumes | `POST /resumes/upload` · `GET /resumes/my` · `DELETE /resumes/{id}` |
-| Applications | `POST /applications/` · `GET /applications/my` |
-| Admin | `GET /admin/top-candidates?job_id=&limit=` · `POST /admin/applications/{id}/shortlist` · `…/reject` · `POST /admin/send-email` · `POST /admin/jobs/{id}/rescore` · `GET /admin/client-ip` |
+| Applications | `POST /applications/` · `GET /applications/my` (with timeline) · `POST /applications/{id}/withdraw` |
+| Admin | `GET /admin/top-candidates?job_id=&limit=` · `POST /admin/applications/{id}/shortlist` · `…/reject` · `GET/POST /admin/applications/{id}/notes` · `DELETE /admin/notes/{id}` · `POST /admin/send-email` · `POST /admin/jobs/{id}/rescore` · `GET /admin/client-ip` |
 | Users | `GET/PUT /users/me` · `POST /users/me/upload-picture` · `GET /users/me/picture` · `GET /users/me/export` (download my data) · `DELETE /users/me` (delete my account, needs the password) |
 | Email | `POST /unsubscribe/{token}` (public; the signed link from the bottom of an email) |
 | Utilities | `POST /chat` · `GET /health` |

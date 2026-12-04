@@ -2,7 +2,7 @@ import streamlit as st
 
 import theme
 from safe import esc, esc_stored
-from api import upload_resume, my_resumes, error_message
+from api import upload_resume, my_resumes, my_applications, delete_resume, error_message
 
 FLAG_TEXT = {
     "missing_email": "No email address found",
@@ -69,16 +69,35 @@ def render():
         return
 
     kinds = {"verified": "shortlisted", "flagged": "pending"}
-    cards = []
+    apps_response = my_applications()
+    used = {}
+    if apps_response.status_code == 200:
+        for application in apps_response.json():
+            used[application["resume_id"]] = used.get(application["resume_id"], 0) + 1
+
     for r in resumes:
+        rid = r["id"]
         status = str(r.get("verification_status", "pending")).lower()
         name = r.get("file_name", "")
-        cards.append(
-            '<div class="ah-card"><div class="ah-card-head">'
-            f'{theme.tile(name)}'
-            f'<div class="grow"><div class="ah-row-title">{esc_stored(name)}</div>'
-            f'<div class="ah-row-sub">{esc(theme.years(r.get("experience_years", 0)))} years of experience found</div></div>'
-            f'{theme.chip(CHECK_LABEL.get(status, "Waiting for a person to review"), kinds.get(status, "submitted"))}'
-            "</div></div>"
-        )
-    st.markdown(theme.ledger(cards), unsafe_allow_html=True)
+        count = used.get(rid, 0)
+        sub = f'{esc(theme.years(r.get("experience_years", 0)))} years of experience found' + (f", used in {theme.plural(count, 'application')}" if count else "")
+        with st.container(key=f"resume_{rid}"):
+            st.markdown(theme.ledger([
+                '<div class="ah-card"><div class="ah-card-head">'
+                f'{theme.tile(name)}'
+                f'<div class="grow"><div class="ah-row-title">{esc_stored(name)}</div><div class="ah-row-sub">{sub}</div></div>'
+                f'{theme.chip(CHECK_LABEL.get(status, "Waiting for a person to review"), kinds.get(status, "submitted"))}'
+                "</div></div>"
+            ]), unsafe_allow_html=True)
+            if not count:
+                with st.expander("Delete this resume"):
+                    st.write("This removes the file and everything we read from it. It cannot be undone.")
+                    sure = st.checkbox("Yes, delete this resume", key=f"del_sure_{rid}", value=False)
+                    with st.container(key=f"danger-resume-{rid}"):
+                        if st.button("Delete resume", key=f"del_{rid}", disabled=not sure):
+                            resp = delete_resume(rid)
+                            if resp.status_code == 200:
+                                st.session_state["toast"] = "Resume deleted."
+                                st.rerun()
+                            else:
+                                st.error(error_message(resp, "Could not delete the resume."))

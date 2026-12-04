@@ -57,7 +57,7 @@ def _master_bar() -> str:
 def _factor_cards() -> str:
     text = {
         "semantic_score": ("Text match", "How closely the wording of the resume overlaps with the wording of the job post."),
-        "skills_score": ("Skills", 'Which of the skills the job asks for appear in the resume. The software recognises <b class="stat-number">93</b> common skills and also looks for any extra ones the recruiter lists.'),
+        "skills_score": ("Skills", 'Which of the skills the job asks for appear in the resume. The software recognises <b class="stat-number">126</b> common skills and also looks for any extra ones the recruiter lists.'),
         "experience_score": ("Experience", "Years of experience found in the resume, compared with the minimum the job asks for."),
         "verification_score": ("Consistency", "Basic checks such as missing contact details or dates in the future. A flag is a prompt for a person to take a look, not proof of anything."),
     }

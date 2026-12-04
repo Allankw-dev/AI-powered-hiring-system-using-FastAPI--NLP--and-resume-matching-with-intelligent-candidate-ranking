@@ -1,8 +1,8 @@
 import streamlit as st
 
 import theme
-from api import my_resumes, my_applications, list_jobs, get_my_profile
-from safe import esc
+from api import my_resumes, my_applications, list_jobs, get_my_profile, recommended_jobs
+from safe import esc, esc_stored
 
 
 def _go(page: str):
@@ -75,3 +75,26 @@ def render():
         with c2:
             if st.button("Browse jobs", key="dash_browse", type="primary", use_container_width=True):
                 _go("Jobs")
+
+    # ── BEST MATCHES: open jobs that fit the newest resume, before applying ──
+    if resumes:
+        rec_response = recommended_jobs(limit=3)
+        recs = rec_response.json().get("recommendations", []) if rec_response.status_code == 200 else []
+        if recs:
+            theme.section_title("Best matches for your resume")
+            st.markdown('<p class="ah-note">Open jobs you have not applied to yet, ordered by how well your newest resume fits.</p>', unsafe_allow_html=True)
+            for r in recs:
+                with st.container(key=f"jobcard_rec_{r['job_id']}"):
+                    left, right = st.columns([4, 1.3], vertical_alignment="center")
+                    with left:
+                        st.markdown(
+                            f'<div class="ah-card-head">{theme.tile(r.get("company") or r.get("job_title"))}'
+                            f'<div class="grow"><div class="ah-row-title">{esc_stored(r.get("job_title", ""))}</div>'
+                            f'<div class="ah-row-sub">{esc_stored(r.get("company", ""))}</div></div>{theme.match_chip(r.get("match_score"))}</div>'
+                            + (f'<div class="ah-note" style="margin-top:.5rem">Not found in your resume: {esc_stored(", ".join(r.get("missing_skills") or []))}</div>' if r.get("missing_skills") else ""),
+                            unsafe_allow_html=True,
+                        )
+                    with right:
+                        if st.button("See this job", key=f"rec_open_{r['job_id']}", use_container_width=True):
+                            st.session_state["jobs_prefill"] = r.get("job_title", "")
+                            _go("Jobs")

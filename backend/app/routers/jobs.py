@@ -7,8 +7,10 @@ from app.core.dep import get_current_user, get_db, require_admin
 from app.core.limiter import limiter
 from app.models.application import Application
 from app.models.job import Job
+from app.models.resume import Resume
 from app.models.user import User
 from app.schemas.job import JobCreate, JobOut
+from app.services.ai_engine import recommend_jobs
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
@@ -39,6 +41,37 @@ def list_jobs(
     current_user: User = Depends(get_current_user),
 ):
     return db.query(Job).order_by(Job.id.desc()).offset(offset).limit(limit).all()
+
+
+@router.get("/recommended")
+@limiter.limit("30/minute")
+def recommended_jobs(
+    request: Request,
+    resume_id: int | None = Query(default=None, description="Which of your resumes (default: the newest)"),
+    limit: int = Query(default=5, ge=1, le=10),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Open jobs that fit one of the caller's resumes best, leaving out jobs already applied for with it."""
+    query = db.query(Resume).filter(Resume.user_id == current_user.id)
+    resume = query.filter(Resume.id == resume_id).first() if resume_id is not None else query.order_by(Resume.id.desc()).first()
+    if resume_id is not None and not resume:
+        raise HTTPException(status_code=404, detail="Resume not found")
+    if not resume:
+        return {"resume_id": None, "recommendations": []}
+
+    applied = {
+        row[0]
+        for row in db.query(Application.job_id).filter(Application.user_id == current_user.id, Application.resume_id == resume.id).all()
+    }
+    jobs = [
+        {"id": j.id, "title": j.title, "company": j.company, "description": j.description,
+         "required_skills": j.required_skills, "min_experience": j.min_experience}
+        for j in db.query(Job).order_by(Job.id.desc()).limit(200).all()
+        if j.id not in applied
+    ]
+    ranked = recommend_jobs(resume.parsed_text or "", jobs)[:limit]
+    return {"resume_id": resume.id, "recommendations": ranked}
 
 
 @router.get("/{job_id}", response_model=JobOut)

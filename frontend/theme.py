@@ -27,6 +27,7 @@ STATUS_LABELS = {
     "pending": "In review",
     "shortlisted": "Shortlisted",
     "rejected": "Not selected",
+    "withdrawn": "Withdrawn",
 }
 
 _CSS = """
@@ -160,7 +161,7 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
 [data-testid="stTabs"] [role="tab"] { font-weight: 700; }
 [data-testid="stTabs"] [role="tab"][aria-selected="true"] { color: var(--lagoon-deep); }
 [data-testid="stTabs"] [data-baseweb="tab-highlight"] { background: var(--lagoon-deep); }
-[data-testid="stCaptionContainer"] { color: var(--muted); }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * { color: var(--muted) !important; opacity: 1 !important; }
 
 /* ───────── Score bar: the signature element. One hue per part, everywhere. ───────── */
 .ah-bar { display: flex; gap: 2px; height: 14px; width: 100%; }
@@ -248,6 +249,8 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
 .ah-chip-pending { background: var(--marigold-wash); color: var(--marigold-deep); } .ah-chip-pending i { background: var(--marigold); }
 .ah-chip-shortlisted { background: var(--leaf-wash); color: var(--leaf-deep); } .ah-chip-shortlisted i { background: var(--leaf); }
 .ah-chip-rejected { background: var(--brick-wash); color: #7B2018; } .ah-chip-rejected i { background: var(--brick); }
+.ah-chip-withdrawn { background: transparent; color: var(--muted); border: 1px dashed var(--rule-strong); } .ah-chip-withdrawn i { background: transparent; border: 1.5px solid var(--slate); }
+.ah-chip-match { background: var(--lagoon-wash); color: var(--lagoon-deeper); } .ah-chip-match i { background: var(--lagoon); }
 .ah-skills { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; margin-bottom: .6rem; }
 .ah-skill { font-size: .82rem; padding: .15rem .6rem; border-radius: 6px; background: var(--lagoon-wash); color: var(--lagoon-deeper); line-height: 1.4; }
 .ah-skill.miss { background: transparent; border: 1px dashed var(--rule-strong); color: var(--muted); }
@@ -459,6 +462,12 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
 }
 [data-testid="stFileUploaderDropzone"] { background: var(--base); border: 1.5px dashed var(--field-border); box-shadow: var(--inset-sm); border-radius: var(--r-card); }
 
+/* the multiselect and open expanders keep the same soft tone as everything else */
+.stApp [data-testid="stMultiSelect"] [data-baseweb="select"] > div, .stApp [data-testid="stMultiSelect"] > div > div {
+    background: var(--base) !important; border: 1.5px solid var(--field-border) !important; border-radius: var(--r-control) !important; box-shadow: var(--inset-sm) !important;
+}
+[data-testid="stExpander"] details > summary, [data-testid="stExpander"] details[open] > summary { background: transparent !important; border-radius: 16px; }
+
 /* buttons: raised, and pressed in while held */
 .stApp [data-testid^="stBaseButton-"] { border-radius: var(--r-control); transition: box-shadow .15s, background-color .15s, color .15s; }
 .stApp [data-testid="stBaseButton-secondary"], .stApp [data-testid="stBaseButton-secondaryFormSubmit"], .stApp [data-testid="stBaseButton-secondaryDownload"], .stApp [data-testid="stBaseButton-primaryDownload"] {
@@ -519,6 +528,22 @@ hr { border: 0; border-top: 1px solid var(--rule) !important; margin: 1.75rem 0;
     [data-testid="stAppViewContainer"] { background-size: auto 240px, 150px auto, auto !important; }
     [data-testid="stMainBlockContainer"] { padding-bottom: 5rem; }
 }
+
+/* ───────── Timeline, tips and notes ───────── */
+.ah-timeline { list-style: none; margin: .9rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 0; }
+.ah-timeline li { display: flex; align-items: center; font-size: .85rem; color: var(--muted); }
+.ah-timeline li + li::before { content: ""; width: 1.6rem; height: 2px; background: var(--rule-strong); margin: 0 .5rem; }
+.ah-timeline li i { width: .7rem; height: .7rem; border-radius: 50%; background: var(--lagoon); margin-right: .45rem; flex: none; }
+.ah-timeline li.wait i { background: transparent; border: 2px solid var(--slate); }
+.ah-timeline li.bad i { background: var(--brick); }
+.ah-timeline li.good i { background: var(--leaf); }
+.ah-timeline li b { color: var(--ink); margin-right: .3rem; }
+.ah-tips { margin: .35rem 0 0; padding-left: 1.1rem; }
+.ah-tips li { margin: .45rem 0; line-height: 1.5; }
+.ah-summary { font-size: .95rem; line-height: 1.5; color: var(--ink); background: var(--lagoon-wash); border-radius: 14px; padding: .7rem .9rem; margin: .9rem 0 0; }
+.ah-note-item { border-top: 1px solid var(--rule); padding: .65rem 0; font-size: .92rem; line-height: 1.5; white-space: pre-line; }
+.ah-funnel { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; font-size: .92rem; color: var(--muted); margin: .25rem 0 .9rem; }
+.ah-funnel b { color: var(--ink); font-family: var(--display); font-size: 1.15rem; margin-right: .25rem; }
 
 /* ───────── Accessibility: visible keyboard focus and calm motion ───────── */
 .stApp button:focus-visible, .stApp a:focus-visible, .stApp input:focus-visible, .stApp textarea:focus-visible,
@@ -828,6 +853,39 @@ def auth_aside(headline: str, body: str) -> None:
         )
 
 
+def match_chip(score) -> str:
+    return f'<span class="ah-chip ah-chip-match"><i></i>Match {show(score)}</span>'
+
+
+def timeline(steps: list[dict]) -> str:
+    """Where an application has been: each step with its date, and a 'waiting' step while no decision has been made."""
+    labels = {"submitted": "Submitted", "shortlisted": "Shortlisted", "rejected": "Not selected", "withdrawn": "Withdrawn"}
+    tone = {"shortlisted": "good", "rejected": "bad"}
+    items = []
+    for step in steps or []:
+        kind = str(step.get("kind", ""))
+        when = fmt_date(step.get("at"))
+        items.append(f'<li class="{tone.get(kind, "")}"><i></i><b>{esc(labels.get(kind, kind.title()))}</b>{esc(when)}</li>')
+    last = str((steps or [{}])[-1].get("kind", "")) if steps else ""
+    if last == "submitted":
+        items.append('<li class="wait"><i></i><b>Waiting for a decision</b></li>')
+    return f'<ol class="ah-timeline" aria-label="Application timeline">{"".join(items)}</ol>' if items else ""
+
+
+def flat_css() -> str:
+    """The same design without the soft shadows: plain surfaces with thin borders (for people who find the soft style hard to see)."""
+    return (
+        "<style>:root { --sd: transparent; --sl: transparent; --raised: none; --raised-sm: none; --raised-xs: none; --inset: none; --inset-sm: none; }"
+        ".ah-card, .ah-factor, .ah-panel, .ah-journey li, [data-testid=\"stForm\"], [data-testid=\"stExpander\"] details, [class*=\"st-key-jobcard_\"], "
+        "[class*=\"st-key-cand_\"], .st-key-cookie_notice, .st-key-site_footer, .ah-empty { border: 1px solid var(--rule-strong) !important; box-shadow: none !important; }"
+        ".st-key-topbar [data-testid=\"stRadioGroup\"] { box-shadow: none; border: 1px solid var(--rule-strong); }"
+        ".ah-bar-seg, .ah-gauge, .ah-chip, .ah-skill { box-shadow: none !important; }"
+        ".stApp [data-testid=\"stBaseButton-secondary\"], .stApp [data-testid=\"stBaseButton-secondaryFormSubmit\"] { border: 1.5px solid var(--field-border) !important; box-shadow: none !important; }"
+        ".stApp [data-testid=\"stBaseButton-primary\"], .stApp [data-testid=\"stBaseButton-primaryFormSubmit\"], .st-key-hero, .st-key-auth_aside { box-shadow: none !important; }"
+        "</style>"
+    )
+
+
 # ───────────────────────── lists of applications ─────────────────────────
 def fmt_date(value) -> str:
     """'2026-11-12T09:30:00' -> '12 Nov 2026' (falls back to the first 10 characters)."""
@@ -867,11 +925,11 @@ def application_row(app: dict, job: dict | None, *, detail: bool = False) -> str
         if missing:
             parts.append(
                 '<div><b>Skills the job asks for that we did not find</b>'
-                f'{skill_chips(missing, missing=True)}'
-                "<div>If you have these skills, add them to your resume and apply again with the new file.</div></div>"
+                f'{skill_chips(missing, missing=True)}</div>'
             )
         if parts:
             note = f'<div class="ah-card-note">{"".join(parts)}</div>'
+        note += timeline(app.get("timeline"))
     return (
         '<div class="ah-card">'
         f'<div class="ah-card-head">{tile(company_name or title)}'
