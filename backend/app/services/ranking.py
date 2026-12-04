@@ -37,14 +37,19 @@ def apply_scores(application: Application, result: dict) -> None:
 
 
 def refresh_rankings(db: Session, job_id: int) -> None:
-    """Number the job's applications 1..n by overall score (best = 1). Caller commits."""
+    """Number the job's active applications 1..n by overall score (best = 1). Withdrawn ones get no number. Caller commits."""
     rows = (
         db.query(Application)
         .filter(Application.job_id == job_id)
         .order_by(Application.overall_score.desc().nullslast(), Application.id.asc())
         .all()
     )
-    for position, row in enumerate(rows, start=1):
+    position = 0
+    for row in rows:
+        if str(row.status or "").lower() == "withdrawn":
+            row.ranking_position = None  # someone who withdrew is no longer in the running
+            continue
+        position += 1
         row.ranking_position = position
 
 

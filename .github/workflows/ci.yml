@@ -53,5 +53,6 @@ jobs:
         run: |
           npm install --no-save jsdom@26
           python test_chat_widget.py
+          python test_insights.py
           python build_widget_js.py
           node widget.jsdom.test.js

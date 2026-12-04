@@ -64,6 +64,18 @@ SKILLS: dict[str, list[str]] = {
     "pytest": [], "selenium": [],
     # Soft skills
     "communication": [], "leadership": [], "teamwork": ["team work"], "problem solving": ["problem-solving"],
+    "time management": [], "negotiation": [], "public speaking": [], "customer service": ["customer care", "customer support", "client service"],
+    # Business and office work (many jobs are not technical, so the list must not be either)
+    "sales": ["business development"], "marketing": [], "digital marketing": [], "social media": ["social media marketing"],
+    "seo": ["search engine optimization", "search engine optimisation"], "content writing": ["copywriting", "content creation"],
+    "accounting": ["bookkeeping", "book keeping"], "financial reporting": [], "budgeting": ["budget management"],
+    "quickbooks": [], "sap": [], "salesforce": [], "crm": ["customer relationship management"],
+    "project management": ["pmp", "prince2"], "data entry": [], "microsoft office": ["ms office", "office 365", "microsoft word", "ms word"],
+    "powerpoint": ["ms powerpoint", "microsoft powerpoint"], "google workspace": ["g suite", "google docs", "google sheets"],
+    "report writing": [], "research": [], "administration": ["office administration", "administrative support"],
+    "inventory management": ["stock management", "stock control"], "supply chain": ["logistics", "procurement"],
+    "event planning": ["event management"], "recruitment": ["talent acquisition"], "teaching": ["lesson planning", "classroom management"],
+    "nursing": ["patient care"], "first aid": [], "swahili": ["kiswahili"],
 }
 
 # Canonical names that are ordinary English words/letters: never match them

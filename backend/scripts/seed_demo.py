@@ -14,7 +14,8 @@ import json
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
-from app.models import Application, Job, Resume, User
+from app.models import ApplicantNote, Application, Job, Resume, User
+from app.services.events import record_event
 from app.services.ai_engine import estimate_experience, extract_skills
 from app.services.ranking import apply_scores, refresh_rankings, score_application
 
@@ -94,6 +95,18 @@ def main() -> None:
                 application = Application(user_id=user.id, job_id=jobs[title].id, resume_id=resume.id, status="submitted")
                 apply_scores(application, score_application(jobs[title], resume))
                 db.add(application)
+        db.flush()
+        # a little history so the timeline, notes, tags and withdrawn state have something to show
+        for application in db.query(Application).all():
+            record_event(db, application.id, "submitted")
+        by_pair = {(u.email, j.title): a for a, u, j in db.query(Application, User, Job).join(User, Application.user_id == User.id).join(Job, Application.job_id == Job.id)}
+        shortlisted = by_pair[("wanjiru@example.com", "Customer support lead")]
+        shortlisted.status = "shortlisted"
+        record_event(db, shortlisted.id, "shortlisted")
+        db.add(ApplicantNote(application_id=shortlisted.id, author_id=admin.id, note="Strong team-lead background. Ask about handling an angry customer.", tags="call back,team lead"))
+        withdrawn = by_pair[("david@example.com", "Customer support lead")]
+        withdrawn.status = "withdrawn"
+        record_event(db, withdrawn.id, "withdrawn")
         db.flush()
         for job in jobs.values():
             refresh_rankings(db, job.id)

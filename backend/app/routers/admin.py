@@ -5,14 +5,16 @@ from sqlalchemy.orm import Session
 
 from app.core.dep import get_db, require_admin
 from app.core.limiter import client_ip, limiter
+from app.models.applicant_note import ApplicantNote
 from app.models.application import Application
 from app.models.email_log import EmailLog
 from app.models.email_optout import EmailOptOut
 from app.models.job import Job
 from app.models.resume import Resume
 from app.models.user import User
-from app.schemas.admin import CandidateEmailRequest
+from app.schemas.admin import CandidateEmailRequest, NoteCreate
 from app.services.email_service import send_admin_email
+from app.services.events import record_event
 from app.services.ranking import apply_scores, loads_list, refresh_rankings, score_application
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,20 @@ def top_candidates(
 
     rows = query.order_by(Application.overall_score.desc().nullslast(), Application.id.asc()).limit(limit).all()
 
+    ids = [app_row.id for app_row, _user, _job in rows]
+    notes_by_app: dict[int, list] = {i: [] for i in ids}
+    if ids:
+        for n in db.query(ApplicantNote).filter(ApplicantNote.application_id.in_(ids)).all():
+            notes_by_app[n.application_id].append(n)
+
+    def _tags(app_id: int) -> list[str]:
+        found: list[str] = []
+        for n in notes_by_app[app_id]:
+            for t in (n.tags or "").split(","):
+                if t and t not in found:
+                    found.append(t)
+        return found
+
     return [
         {
             "application_id": app_row.id,
@@ -58,6 +74,8 @@ def top_candidates(
             "missing_skills": loads_list(app_row.missing_skills),
             "ranking_position": app_row.ranking_position,
             "status": app_row.status,
+            "notes_count": len(notes_by_app[app_row.id]),
+            "tags": _tags(app_row.id),
         }
         for app_row, user, job in rows
     ]
@@ -67,7 +85,10 @@ def _set_status(db: Session, application_id: int, new_status: str, admin_id: int
     application = db.query(Application).filter(Application.id == application_id).first()
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
+    if str(application.status or "").lower() == "withdrawn":
+        raise HTTPException(status_code=400, detail="The candidate withdrew this application")
     application.status = new_status
+    record_event(db, application.id, new_status)
     db.commit()
     logger.info("AUDIT admin=%s set application=%s to %s", admin_id, application_id, new_status)
 
@@ -166,3 +187,52 @@ def debug_client_ip(request: Request, current_user=Depends(require_admin)):
         "x_forwarded_for": request.headers.get("x-forwarded-for"),
         "socket_peer": request.client.host if request.client else None,
     }
+
+
+def _application_or_404(db: Session, application_id: int) -> Application:
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    return application
+
+
+def _note_out(n: ApplicantNote, admin_id: int) -> dict:
+    return {
+        "id": n.id,
+        "note": n.note,
+        "tags": [t for t in (n.tags or "").split(",") if t],
+        "created_at": n.created_at,
+        "mine": n.author_id == admin_id,
+    }
+
+
+@router.get("/applications/{application_id}/notes")
+@limiter.limit("60/minute")
+def list_notes(request: Request, application_id: int, db: Session = Depends(get_db), current_user=Depends(require_admin)):
+    _application_or_404(db, application_id)
+    rows = db.query(ApplicantNote).filter(ApplicantNote.application_id == application_id).order_by(ApplicantNote.id.desc()).all()
+    return [_note_out(n, current_user.id) for n in rows]
+
+
+@router.post("/applications/{application_id}/notes", status_code=201)
+@limiter.limit("30/minute")
+def add_note(request: Request, application_id: int, payload: NoteCreate, db: Session = Depends(get_db), current_user=Depends(require_admin)):
+    _application_or_404(db, application_id)
+    note = ApplicantNote(application_id=application_id, author_id=current_user.id, note=payload.note, tags=payload.tags or None)
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    logger.info("AUDIT admin=%s added a note to application=%s", current_user.id, application_id)
+    return _note_out(note, current_user.id)
+
+
+@router.delete("/notes/{note_id}")
+@limiter.limit("30/minute")
+def delete_note(request: Request, note_id: int, db: Session = Depends(get_db), current_user=Depends(require_admin)):
+    note = db.query(ApplicantNote).filter(ApplicantNote.id == note_id).first()
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+    db.delete(note)
+    db.commit()
+    logger.info("AUDIT admin=%s deleted note=%s", current_user.id, note_id)
+    return {"message": "Note deleted"}

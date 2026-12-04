@@ -2,7 +2,7 @@ import streamlit as st
 
 import theme
 from safe import esc_stored
-from api import list_jobs, apply_to_job, my_resumes, my_applications, error_message
+from api import list_jobs, apply_to_job, my_resumes, my_applications, recommended_jobs, error_message
 
 
 def _job_matches(job: dict, query: str) -> bool:
@@ -47,9 +47,19 @@ def render():
             st.session_state.page = "Upload Resume"
             st.rerun()
 
+    # Jobs that fit the newest resume best come first, each with a Match score (jobs already applied for with it have none).
+    fit = {}
+    if resumes:
+        rec_response = recommended_jobs(limit=10)
+        if rec_response.status_code == 200:
+            fit = {r["job_id"]: r.get("match_score") for r in rec_response.json().get("recommendations", [])}
+
+    if "jobs_prefill" in st.session_state:  # set by "See this job" on the dashboard
+        st.session_state["jobs_query"] = st.session_state.pop("jobs_prefill")
     query = st.text_input("Search jobs", placeholder="Job title, company or skill", key="jobs_query")
     shown = [j for j in jobs if _job_matches(j, query)] if query.strip() else jobs
-    st.caption(f"Showing {len(shown)} of {theme.plural(len(jobs), 'job')}.")
+    shown = sorted(shown, key=lambda j: -(fit.get(j["id"]) if fit.get(j["id"]) is not None else -1))
+    st.caption(f"Showing {len(shown)} of {theme.plural(len(jobs), 'job')}." + (" Best fit for your newest resume first." if fit else ""))
 
     if not shown:
         theme.empty_state("No jobs match your search", "Try a shorter search, or clear the box to see every open job.", "search")
@@ -64,7 +74,9 @@ def render():
             st.markdown(
                 f'<div class="ah-card-head">{theme.tile(job.get("company") or job["title"])}'
                 f'<div class="grow"><div class="ah-row-title" style="font-size:1.3rem">{esc_stored(job["title"])}</div>'
-                f'<div class="ah-meta"><span>{esc_stored(job.get("company", "Company not given"))}</span><span>{experience}</span></div></div></div>'
+                f'<div class="ah-meta"><span>{esc_stored(job.get("company", "Company not given"))}</span><span>{experience}</span></div></div>'
+                + (theme.match_chip(fit[job_id]) if fit.get(job_id) is not None else "")
+                + "</div>"
                 + theme.skill_chips(skills),
                 unsafe_allow_html=True,
             )

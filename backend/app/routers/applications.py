@@ -7,6 +7,7 @@ from app.models.application import Application
 from app.models.job import Job
 from app.models.resume import Resume
 from app.schemas.application import ApplicationCreate
+from app.services.events import record_event, timelines_for
 from app.services.ranking import apply_scores, loads_list, refresh_rankings, score_application
 
 router = APIRouter(prefix="/applications", tags=["Applications"])
@@ -47,6 +48,7 @@ def apply_to_job(
     apply_scores(application, result)
     db.add(application)
     db.flush()
+    record_event(db, application.id, "submitted")
     refresh_rankings(db, job.id)
     db.commit()
     db.refresh(application)
@@ -77,6 +79,7 @@ def list_my_applications(db: Session = Depends(get_db), current_user=Depends(get
         .order_by(Application.id.desc())
         .all()
     )
+    timelines = timelines_for(db, rows)
     # Explicit fields: a candidate must not see how they rank against others.
     return [
         {
@@ -94,6 +97,32 @@ def list_my_applications(db: Session = Depends(get_db), current_user=Depends(get
             "matched_skills": loads_list(a.matched_skills),
             "missing_skills": loads_list(a.missing_skills),
             "applied_at": a.applied_at,
+            "timeline": timelines[a.id],
         }
         for a in rows
     ]
+
+
+@router.post("/{application_id}/withdraw")
+@limiter.limit("20/minute")
+def withdraw_application(
+    request: Request,
+    application_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """A candidate takes their own application out of the running. Recruiters keep seeing it, marked as withdrawn."""
+    application = db.query(Application).filter(Application.id == application_id, Application.user_id == current_user.id).first()
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    current = str(application.status or "").lower()
+    if current == "withdrawn":
+        raise HTTPException(status_code=400, detail="You already withdrew this application")
+    if current == "rejected":
+        raise HTTPException(status_code=400, detail="This application is already closed")
+    application.status = "withdrawn"
+    record_event(db, application.id, "withdrawn")
+    db.flush()
+    refresh_rankings(db, application.job_id)
+    db.commit()
+    return {"message": "Application withdrawn", "status": "withdrawn"}

@@ -19,8 +19,8 @@ level = "warning"
 # Palette for Streamlit's own widgets; the detailed styling lives in frontend/theme.py.
 [theme]
 base = "light"
-primaryColor = "#0F4C3A"
-backgroundColor = "#EEF2EE"
-secondaryBackgroundColor = "#DCE7DF"
-textColor = "#17231F"
+primaryColor = "#0B6A82"
+backgroundColor = "#E6ECF0"
+secondaryBackgroundColor = "#D5DEE4"
+textColor = "#10263B"
 font = "sans serif"

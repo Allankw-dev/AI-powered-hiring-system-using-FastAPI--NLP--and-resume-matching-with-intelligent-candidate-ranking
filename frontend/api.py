@@ -367,3 +367,30 @@ def reset_password(token, new_password):
         },
         timeout=REQUEST_TIMEOUT
     )
+
+
+def recommended_jobs(resume_id=None, limit=5):
+    """Open jobs that fit one of the caller's resumes best (not yet applied for with it)."""
+    params = {"limit": limit}
+    if resume_id is not None:
+        params["resume_id"] = resume_id
+    return _http.get(f"{API_BASE_URL}/jobs/recommended", headers=get_headers(), params=params, timeout=REQUEST_TIMEOUT)
+
+
+def withdraw_application(application_id):
+    return _http.post(f"{API_BASE_URL}/applications/{application_id}/withdraw", headers=get_headers(), timeout=REQUEST_TIMEOUT)
+
+
+def list_notes(application_id):
+    return _http.get(f"{API_BASE_URL}/admin/applications/{application_id}/notes", headers=get_headers(), timeout=REQUEST_TIMEOUT)
+
+
+def add_note(application_id, note, tags=""):
+    return _http.post(
+        f"{API_BASE_URL}/admin/applications/{application_id}/notes",
+        headers=get_headers(), json={"note": note, "tags": tags}, timeout=REQUEST_TIMEOUT,
+    )
+
+
+def delete_note(note_id):
+    return _http.delete(f"{API_BASE_URL}/admin/notes/{note_id}", headers=get_headers(), timeout=REQUEST_TIMEOUT)
