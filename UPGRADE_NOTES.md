@@ -1,5 +1,15 @@
 # Upgrade notes
 
+## Dependency lock and weekly check
+
+**Before deploying (important: do this at the same time as merging)**
+1. On Render, change the **build command** to `pip install --require-hashes -r requirements.lock` (root directory stays `backend`) and set `PYTHON_VERSION` to a 3.12 release. Then use *Manual Deploy, Clear build cache & deploy*.
+2. Nothing changes in the app or the database.
+
+**Why:** a new release of a library the app depends on only indirectly (`opentelemetry-api` 1.46.0) broke FastAPI and made every request return a 500. Pinning every library to a tested version, and testing the newest ones weekly, keeps that from taking the site down.
+
+**New checks:** `python -m scripts.check_lock`, `python -m scripts.smoke_boot`, a lock test in the suite, a weekly GitHub workflow, and a manual "Update dependency lock" workflow.
+
 ## Legal & privacy release (read COMPLIANCE.md first)
 
 **Before deploying**

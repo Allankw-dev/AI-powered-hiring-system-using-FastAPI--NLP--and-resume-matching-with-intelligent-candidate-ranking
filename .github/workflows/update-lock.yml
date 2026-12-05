@@ -1,0 +1,28 @@
+name: Update dependency lock
+
+# Run this by hand (Actions tab, "Run workflow") when you want newer library versions in production, for example after the weekly
+# check is green or Dependabot proposes updates. It builds a fresh requirements.lock on Linux with Python 3.12 (the same as Render)
+# and attaches it to the run. Download it, replace backend/requirements.lock, check the tests are green, and commit.
+# It has read-only access and cannot change the repository itself.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pip-tools
+      - name: Re-lock with the newest allowed versions
+        working-directory: backend
+        run: pip-compile --upgrade --generate-hashes --strip-extras -o requirements.lock requirements.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: requirements.lock
+          path: backend/requirements.lock

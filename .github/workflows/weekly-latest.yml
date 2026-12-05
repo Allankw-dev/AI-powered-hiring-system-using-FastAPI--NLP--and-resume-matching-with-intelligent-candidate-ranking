@@ -1,0 +1,72 @@
+name: Weekly check with the newest libraries
+
+# CI normally installs the pinned versions in requirements.lock, which is what runs in production. That is safe, but it cannot
+# warn you when a library publishes a release that breaks the app (this happened with opentelemetry-api 1.46.0 and FastAPI).
+# Once a week this job installs the NEWEST versions that requirements.txt allows and runs everything. If it goes red, nothing
+# is broken in production; it means "do not re-lock yet", and tells you which library to look at.
+on:
+  schedule:
+    - cron: "0 5 * * 1"      # Mondays, 05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-newest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"        # no pip cache on purpose: the point is to resolve fresh
+      - name: Install the newest versions requirements.txt allows
+        run: pip install -r requirements-dev.txt
+      - name: What changed compared with the lock
+        run: |
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          from importlib.metadata import PackageNotFoundError, version
+          from pathlib import Path
+          from scripts.check_lock import read_lock
+          locked, _ = read_lock(Path("requirements.lock"))
+          rows = []
+          for name, (pinned, _hashes) in sorted(locked.items()):
+              try:
+                  newest = version(name)
+              except PackageNotFoundError:
+                  continue
+              if newest != pinned:
+                  rows.append(f"| {name} | {pinned} | {newest} |")
+          print("### Libraries with a newer allowed release than the lock")
+          print("| Library | In the lock | Newest allowed |\n|---|---|---|")
+          print("\n".join(rows) if rows else "| (none) | | |")
+          PY
+      - name: Tests
+        run: python -m pytest
+      - name: The real server starts and answers requests
+        run: python -m scripts.smoke_boot
+      - name: Known-vulnerability scan
+        run: pip-audit -r requirements.txt
+      - name: Static security scan
+        run: bandit -r app scripts -q -ll
+
+  frontend-newest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the newest versions frontend/requirements.txt allows
+        run: pip install -r frontend/requirements.txt pip-audit
+      - run: python -m compileall -q frontend
+      - name: Frontend helper tests
+        working-directory: frontend/tests
+        run: |
+          python test_chat_widget.py
+          python test_insights.py
+      - name: Known-vulnerability scan
+        run: pip-audit -r frontend/requirements.txt
