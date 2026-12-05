@@ -21,12 +21,20 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
+          cache-dependency-path: |
+            backend/requirements.lock
+            backend/requirements-dev.txt
+      # Install exactly what production installs (every version and file hash pinned), then add the development tools on top.
+      - run: pip install --require-hashes -r requirements.lock
       - run: pip install -r requirements-dev.txt
+      - name: The lock file matches requirements.txt
+        run: python -m scripts.check_lock
       - name: Tests (includes the security regression tests)
         run: python -m pytest
+      - name: The real server starts and answers requests
+        run: python -m scripts.smoke_boot
       - name: Known-vulnerability scan of dependencies
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r requirements.lock
       - name: Static security scan of the code
         run: bandit -r app scripts -q -ll
       - name: Secret scan of tracked files

@@ -69,7 +69,7 @@ Security is tested, not just claimed: the suite includes regression tests that w
 | **Web hardening** | CORS limited to your frontend, security headers on every response (CSP, `X-Frame-Options`, `nosniff`, HSTS in production, no-store), request-body size limits, `/docs` off in production, no internal error details sent to clients. |
 | **Secrets & config** | All secrets are `SecretStr` and never printed. The app refuses to start in production with a weak `SECRET_KEY` or invalid settings. `scripts/check_env.py` validates a configuration without printing secrets. |
 | **Database** | Parameterised ORM queries only, TLS enforced to remote Postgres, and `scripts/enable_rls.py` locks the tables against Supabase's public REST API. |
-| **Supply chain** | Version-ranged requirements, `pip-audit` + `bandit` + secret scan in CI, Dependabot updates, least-privilege CI token. |
+| **Supply chain** | Every production library pinned with file hashes (`requirements.lock`), the real server started and queried in CI, a weekly run against the newest allowed releases, `pip-audit` + `bandit` + secret scan, Dependabot updates, least-privilege CI token. |
 
 **Found a vulnerability?** Please report it privately (GitHub → Security → *Report a vulnerability*, or contact the author) instead of opening a public issue.
 
@@ -161,9 +161,25 @@ Run these from `backend/` (they use the same `.env` / environment variables as t
 | `python -m scripts.init_db` | Create any missing tables (never drops anything). |
 | `python -m scripts.manage_admin create\|promote\|demote\|set-password <email>` | The only way admins are created or changed. |
 | `python -m scripts.check_env` | Validate your configuration before deploying. Never prints a secret; exits non-zero on problems. |
+| `python -m scripts.check_lock` | Check that `requirements.lock` pins and hashes everything in `requirements.txt` (runs in CI and in the tests). |
+| `python -m scripts.smoke_boot` | Start the real server on a throw-away SQLite database and make real requests. Catches a broken library release that unit tests with mocks would miss. |
 | `python -m scripts.enable_rls [--apply]` | Postgres only. Turn on row-level security for every table so Supabase's public REST API cannot read them. Dry run by default; safe to repeat. |
 | `python -m scripts.generate_notices` | Regenerate `THIRD_PARTY_NOTICES.md` (licences of all dependencies and fonts). |
 | `python -m scripts.scan_secrets [--history]` | Scan tracked files (and optionally all past commits) for committed secrets. Output is redacted. |
+
+---
+
+## 🔒 Updating dependencies
+
+`requirements.txt` says which libraries and version ranges the app is designed for. `requirements.lock` is generated from it and pins **every** library (including the ones those libraries pull in) to one exact version with file hashes. Production and CI install from the lock, so a deploy always gets exactly what was tested. Without it, a brand-new release of an indirect library can break a deploy on its own (this happened with `opentelemetry-api` 1.46.0, which made every request fail with a 500).
+
+- **Weekly safety net:** the "Weekly check with the newest libraries" GitHub workflow installs the newest allowed versions and runs the tests plus a real server start. If it is red, do not re-lock yet; the run shows which library changed.
+- **To move to newer libraries:** run the "Update dependency lock" workflow (Actions tab), download the `requirements.lock` it produces, replace `backend/requirements.lock`, let CI go green, then merge and redeploy. Or do it yourself with Python 3.12:
+  ```
+  pip install pip-tools
+  pip-compile --upgrade --generate-hashes --strip-extras -o requirements.lock requirements.txt
+  ```
+- **If you edit `requirements.txt`** (for example a Dependabot update), re-lock with the same command without `--upgrade`; `python -m scripts.check_lock` fails until you do.
 
 ---
 
@@ -244,7 +260,7 @@ UPGRADE_NOTES.md         What changed between releases and what to do when deplo
 
 ## 🌍 Deployment
 
-**Backend (Render)** — root directory `backend`, build command `pip install -r requirements.txt`, start command:
+**Backend (Render)** — root directory `backend`, build command `pip install --require-hashes -r requirements.lock`, environment variable `PYTHON_VERSION` set to a 3.12 release (the lock is built for 3.12), start command:
 ```
 uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-server-header
 ```
