@@ -2,5 +2,5 @@
 pytest~=9.2
 pip-audit~=2.10
 bandit~=1.9
-pip-licenses~=5.5
+pip-licenses~=6.0
 pip-tools~=7.7   # re-locks requirements.lock (see README, 'Updating dependencies')
