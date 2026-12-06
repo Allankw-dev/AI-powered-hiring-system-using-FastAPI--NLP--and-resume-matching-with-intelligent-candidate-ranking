@@ -19,4 +19,4 @@ pdfplumber~=0.11
 
 # FastAPI 0.165 calls opentelemetry's get_logger() the way 1.45 expects. Release 1.46.0 changed that call, so with it every
 # request fails with a 500 (TypeError: get_logger() takes 1 positional argument...). Remove this line once FastAPI ships a fix.
-opentelemetry-api>=1.45,<1.46
+opentelemetry-api>=1.45.3,<1.46
