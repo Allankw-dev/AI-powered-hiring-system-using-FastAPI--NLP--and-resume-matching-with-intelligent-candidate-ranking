@@ -13,7 +13,7 @@ argon2-cffi~=25.1
 bcrypt~=5.0
 slowapi~=0.1.10
 bleach~=6.4
-httpx~=0.28
+httpx~=0.29
 scikit-learn~=1.9
 pdfplumber~=0.11
 
