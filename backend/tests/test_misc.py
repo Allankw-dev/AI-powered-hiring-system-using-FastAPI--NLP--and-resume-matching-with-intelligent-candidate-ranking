@@ -188,6 +188,21 @@ def test_provider_failure_returns_friendly_message(client, monkeypatch):
     assert r.status_code == 200 and "trouble" in r.json()["reply"].lower()
 
 
+def test_provider_timeout_logs_exception_type(client, monkeypatch, caplog):
+    import httpx
+    from app.services import chat_service
+    monkeypatch.setattr(chat_service.settings, "ANTHROPIC_API_KEY", SecretStr(""))
+    monkeypatch.setattr(chat_service.settings, "GEMINI_API_KEY", SecretStr("gem-test"))
+    _mock_httpx(monkeypatch, lambda request: (_ for _ in ()).throw(httpx.ReadTimeout("")))
+    chat_service._usage["count"] = 0
+
+    with caplog.at_level("WARNING"):
+        r = client.post("/chat", json={"message": "hello"})
+    assert r.status_code == 200 and "trouble" in r.json()["reply"].lower()
+    assert "Chat provider Gemini failed (ReadTimeout)" in caplog.text
+    assert "no additional details" in caplog.text
+
+
 def test_claude_failure_falls_back_to_gemini_and_logs_the_reason(client, monkeypatch, caplog):
     import httpx
     from app.services import chat_service
