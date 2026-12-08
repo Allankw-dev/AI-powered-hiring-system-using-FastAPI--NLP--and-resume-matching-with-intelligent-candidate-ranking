@@ -163,5 +163,6 @@ async def generate_reply(message: str, history: list[dict], visitor: str | None 
                 if reply:
                     return reply
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-                logger.warning("Chat provider %s failed: %s", name, exc)
+                detail = str(exc) or "no additional details"
+                logger.warning("Chat provider %s failed (%s): %s", name, type(exc).__name__, detail)
     return TROUBLE
