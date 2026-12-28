@@ -1,25 +1,21 @@
-import streamlit as st
 import base64
+
+import streamlit as st
+
 from api import get_my_profile, update_my_profile, upload_profile_picture, get_my_picture, export_my_data, delete_my_account, error_message
 from safe import esc
+import router
+import session
 import theme
 
 
 def render():
-    if not st.session_state.get("token"):
-        st.warning("Please log in first.")
-        st.stop()
-
-    if st.session_state.get("role") != "candidate":
-        st.error("Access denied. Candidates only.")
-        st.stop()
-
     theme.page_header("Profile", "Your name, email and picture, plus your privacy options.")
 
     # ── FETCH PROFILE ──
     profile_response = get_my_profile()
     profile = profile_response.json() if profile_response.status_code == 200 else {}
-    email = st.session_state.get("user_email", profile.get("email", "Unknown"))
+    email = profile.get("email") or st.session_state.get("user_email") or ""
     full_name = profile.get("full_name", "")
     profile_picture = None
     if profile.get("has_profile_picture"):
@@ -38,14 +34,13 @@ def render():
             avatar = f'<div class="ah-avatar"><img src="{esc(profile_picture)}" alt="Your profile picture" /></div>'
         else:
             avatar = f'<div class="ah-avatar" aria-hidden="true">{initial}</div>'
-        st.markdown(
-            f'{avatar}<div class="ah-row-title">{esc(full_name or "Your name")}</div><div class="ah-row-sub">{esc(email)}</div>',
-            unsafe_allow_html=True,
+        theme.html(
+            f'{avatar}<div class="ah-row-title">{esc(full_name or "Your name")}</div><div class="ah-row-sub">{esc(email)}</div>'
         )
 
         uploaded_pic = st.file_uploader("Profile picture (JPG or PNG)", type=["jpg", "jpeg", "png"], key="pic_upload")
         if uploaded_pic:
-            if st.button("Save picture", key="save_pic", use_container_width=True):
+            if st.button("Save picture", key="save_pic", width="stretch"):
                 with st.spinner("Uploading..."):
                     r = upload_profile_picture(uploaded_pic)
                 if r.status_code == 200:
@@ -59,11 +54,12 @@ def render():
         with st.form("edit_profile_form"):
             new_name = st.text_input("Full name", value=full_name)
             new_email = st.text_input("Email address", value=email)
-            save = st.form_submit_button("Save changes", type="primary", use_container_width=True)
+            save = st.form_submit_button("Save changes", type="primary", width="stretch")
 
         if save:
             r = update_my_profile(new_name, new_email)
             if r.status_code == 200:
+                st.session_state["user_email"] = new_email.strip().lower()
                 st.session_state["toast"] = "Profile updated."
                 st.rerun()
             else:
@@ -94,18 +90,20 @@ def render():
     with st.expander("Permanently delete my account and all my data"):
         st.warning(
             "This is immediate and cannot be undone. Your account, resumes (including the files), applications, "
-            "scores, messages and consent records are erased."
+            "saved jobs, scores, messages and consent records are erased."
         )
-        delete_password = st.text_input("Enter your password to confirm", type="password", key="delete_password")
-        delete_sure = st.checkbox("I understand that this cannot be undone", key="delete_sure", value=False)
-        with st.container(key="danger"):
-            if st.button("Permanently delete my account", key="delete_account", disabled=not (delete_password and delete_sure)):
-                resp = delete_my_account(delete_password)
-                if resp.status_code == 200:
-                    for key in ("token", "role", "user_email", "export_bytes", "delete_password", "delete_sure"):
-                        st.session_state.pop(key, None)
-                    st.session_state["flash"] = "Your account and all its data have been permanently deleted."
-                    st.session_state["page"] = "Home"
-                    st.rerun()
-                else:
-                    st.error(error_message(resp, "Could not delete the account."))
+        # A form, so the password counts however people leave the box (tabbing to its "show" button does not submit it).
+        with st.form("delete_account_form", border=False):
+            password = st.text_input("Enter your password to confirm", type="password")
+            sure = st.checkbox("I understand that this cannot be undone", value=False)
+            with st.container(key="danger"):
+                submitted = st.form_submit_button("Permanently delete my account", key="delete_account")
+        if submitted and not (password and sure):
+            st.error("Enter your password and tick the box to delete your account.")
+        elif submitted:
+            resp = delete_my_account(password)
+            if resp.status_code == 200:
+                session.sign_out()
+                st.session_state["flash"] = "Your account and all its data have been permanently deleted."
+                router.go("Home")
+            st.error(error_message(resp, "Could not delete the account."))

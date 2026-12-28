@@ -1,9 +1,22 @@
+import ipaddress
+import time
 from urllib.parse import urlsplit
 
 import requests
 import streamlit as st
 
-API_BASE_URL = str(st.secrets.get("API_URL", "http://localhost:8000")).rstrip("/")
+import router
+import session
+
+
+def _secret(name: str, default: str = "") -> str:
+    try:
+        return st.secrets.get(name, default)
+    except FileNotFoundError:  # no secrets file (local development)
+        return default
+
+
+API_BASE_URL = str(_secret("API_URL", "http://localhost:8000")).rstrip("/")
 REQUEST_TIMEOUT = 60
 
 # Passwords and login tokens must never travel over plain http to a remote server.
@@ -13,36 +26,77 @@ if urlsplit(API_BASE_URL).scheme != "https" and _api_host not in ("localhost", "
     st.stop()
 
 
+READ_SECONDS = 15  # how long a repeated read is answered from memory instead of asking the server again
+
+
 def _drop_expired_session(response):
-    """If the backend says our token is no longer valid, forget it so the user is sent to log in
-    again instead of seeing a pile of 'could not load' errors. (A wrong password on the login
-    page is also a 401, but there is no token yet in that case, so nothing is cleared.)"""
+    """If the backend says our token is no longer valid, forget it and go to the login page
+    instead of showing a pile of 'could not load' errors. (A wrong password on the login
+    page is also a 401, but there is no token yet in that case, so nothing happens here.)"""
     if response.status_code == 401 and st.session_state.get("token"):
-        st.session_state.token = None
-        st.session_state.role = None
-        st.session_state.user_email = None
-        st.session_state.page = "Login"
+        session.sign_out()
+        st.session_state["notice"] = "Your session has ended. Log in again to continue."
+        router.go("Login")
     return response
 
 
+def visitor_ip(connection_ip, forwarded_for) -> str | None:
+    """The visitor's public address. Behind a proxy the connection is the proxy's, so read the entry nearest to us that
+    is a public address; anything further left could have been made up by the visitor."""
+    nearest_first = [p.strip() for p in reversed((forwarded_for or "").split(","))]
+    for candidate in [*nearest_first, connection_ip or ""]:
+        try:
+            if ipaddress.ip_address(candidate).is_global:
+                return candidate
+        except ValueError:
+            continue
+    return None
+
+
+def _visitor_headers() -> dict:
+    """Tells the backend which visitor this request is for, so login limits count per person and not for the whole site.
+    The backend believes it only because of the key both sides share."""
+    key = str(_secret("FRONTEND_PROXY_KEY") or "")
+    ip = visitor_ip(st.context.ip_address, st.context.headers.get("X-Forwarded-For")) if key else None
+    return {"X-Frontend-Key": key, "X-Visitor-IP": ip} if ip else {}
+
+
 class _Http:
-    """requests.get/post/put/delete plus the expired-session check. Deliberately stateless
-    (no shared Session object): this module is shared by every visitor's browser session."""
+    """requests.get/post/put/delete plus the expired-session check.
+
+    Each visitor has their own connection (kept open, so most calls skip the slow https handshake) and their own
+    short memory of reads. Nothing is shared between visitors. Any change empties the memory."""
 
     def request(self, method, url, **kwargs):
-        return _drop_expired_session(requests.request(method, url, **kwargs))
+        client = st.session_state.get("_client")
+        if client is None:
+            client = st.session_state["_client"] = requests.Session()
+        kwargs["headers"] = {**_visitor_headers(), **(kwargs.get("headers") or {})}
+        return _drop_expired_session(client.request(method, url, **kwargs))
 
-    def get(self, url, **kwargs):
-        return self.request("GET", url, **kwargs)
+    def get(self, url, *, fresh=False, **kwargs):
+        reads = st.session_state.setdefault("_reads", {})
+        key = (url, tuple(sorted((kwargs.get("params") or {}).items())), st.session_state.get("token"))
+        saved = reads.get(key)
+        if saved and not fresh and time.monotonic() - saved[0] < READ_SECONDS:
+            return saved[1]
+        response = self.request("GET", url, **kwargs)
+        if response.status_code == 200 and not fresh:
+            reads[key] = (time.monotonic(), response)
+        return response
+
+    def _change(self, method, url, **kwargs):
+        st.session_state["_reads"] = {}
+        return self.request(method, url, **kwargs)
 
     def post(self, url, **kwargs):
-        return self.request("POST", url, **kwargs)
+        return self._change("POST", url, **kwargs)
 
     def put(self, url, **kwargs):
-        return self.request("PUT", url, **kwargs)
+        return self._change("PUT", url, **kwargs)
 
     def delete(self, url, **kwargs):
-        return self.request("DELETE", url, **kwargs)
+        return self._change("DELETE", url, **kwargs)
 
 
 _http = _Http()
@@ -70,13 +124,6 @@ def error_message(response, default="Something went wrong."):
 # AUTH HEADERS
 # ------------------------------
 def get_headers():
-    token = st.session_state.get("token")
-    if token:
-        return {"Authorization": f"Bearer {token}"}
-    return {}
-
-
-def get_headers_without_content_type():
     token = st.session_state.get("token")
     if token:
         return {"Authorization": f"Bearer {token}"}
@@ -196,7 +243,7 @@ def delete_job(job_id):
 def upload_resume(file):
     return _http.post(
         f"{API_BASE_URL}/resumes/upload",
-        headers=get_headers_without_content_type(),
+        headers=get_headers(),
         files={"file": (file.name, file, file.type)},
         timeout=REQUEST_TIMEOUT
     )
@@ -305,6 +352,11 @@ def get_my_profile():
     )
 
 
+def fetch_profile_with(token):
+    """Is this token still good, and whose is it? Used before anybody is signed in, so it skips the expired-session check."""
+    return requests.get(f"{API_BASE_URL}/users/me", headers={**_visitor_headers(), "Authorization": f"Bearer {token}"}, timeout=REQUEST_TIMEOUT)
+
+
 def update_my_profile(full_name, email):
     return _http.put(
         f"{API_BASE_URL}/users/me",
@@ -318,7 +370,7 @@ def update_my_profile(full_name, email):
 
 
 def export_my_data():
-    return _http.get(f"{API_BASE_URL}/users/me/export", headers=get_headers(), timeout=REQUEST_TIMEOUT)
+    return _http.get(f"{API_BASE_URL}/users/me/export", headers=get_headers(), fresh=True, timeout=REQUEST_TIMEOUT)
 
 
 def delete_my_account(password):
@@ -341,7 +393,7 @@ def get_my_picture():
 def upload_profile_picture(file):
     return _http.post(
         f"{API_BASE_URL}/users/me/upload-picture",
-        headers=get_headers_without_content_type(),
+        headers=get_headers(),
         files={"file": (file.name, file, file.type)},
         timeout=REQUEST_TIMEOUT
     )
@@ -394,3 +446,19 @@ def add_note(application_id, note, tags=""):
 
 def delete_note(note_id):
     return _http.delete(f"{API_BASE_URL}/admin/notes/{note_id}", headers=get_headers(), timeout=REQUEST_TIMEOUT)
+
+
+# ------------------------------
+# SAVED JOBS, UNDOING A DECISION
+# ------------------------------
+def saved_jobs():
+    return _http.get(f"{API_BASE_URL}/jobs/saved", headers=get_headers(), timeout=REQUEST_TIMEOUT)
+
+
+def set_job_saved(job_id, saved: bool):
+    send = _http.put if saved else _http.delete
+    return send(f"{API_BASE_URL}/jobs/{job_id}/save", headers=get_headers(), timeout=REQUEST_TIMEOUT)
+
+
+def reopen_application(application_id):
+    return _http.post(f"{API_BASE_URL}/admin/applications/{application_id}/reopen", headers=get_headers(), timeout=REQUEST_TIMEOUT)

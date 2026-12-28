@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.models.application import Application
 from app.models.application_event import ApplicationEvent
 
-KINDS = ("submitted", "shortlisted", "rejected", "withdrawn")
+KINDS = ("submitted", "shortlisted", "rejected", "withdrawn", "reopened")
 
 
 def record_event(db: Session, application_id: int, kind: str) -> None:

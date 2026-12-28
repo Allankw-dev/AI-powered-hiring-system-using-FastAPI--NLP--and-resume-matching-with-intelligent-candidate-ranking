@@ -62,5 +62,11 @@ jobs:
           npm install --no-save jsdom@26
           python test_chat_widget.py
           python test_insights.py
+          python test_job_filters.py
           python build_widget_js.py
           node widget.jsdom.test.js
+      - name: Sign-in and page access tests
+        working-directory: frontend/tests
+        run: |
+          pip install -r ../requirements.txt
+          python test_session.py

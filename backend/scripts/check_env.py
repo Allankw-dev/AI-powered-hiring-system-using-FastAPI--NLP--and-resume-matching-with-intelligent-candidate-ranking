@@ -49,6 +49,8 @@ def main() -> int:
     add(OK if s.API_PUBLIC_URL else WARN, "API_PUBLIC_URL set (one-click unsubscribe headers on)" if s.API_PUBLIC_URL else "API_PUBLIC_URL not set: emails carry an unsubscribe link but no one-click header")
     add(OK if s.TRUSTED_PROXY_HOPS >= 1 or not prod else WARN, f"TRUSTED_PROXY_HOPS = {s.TRUSTED_PROXY_HOPS}")
 
+    add(OK if s.FRONTEND_PROXY_KEY.get_secret_value() else WARN, "FRONTEND_PROXY_KEY set (login limits count per visitor)" if s.FRONTEND_PROXY_KEY.get_secret_value() else "FRONTEND_PROXY_KEY not set: all visitors share one login and sign-up allowance")
+
     for level, text in checks:
         print(f"{level} {text}")
     print("\nProblems: " + (str(problems) if problems else "none"))

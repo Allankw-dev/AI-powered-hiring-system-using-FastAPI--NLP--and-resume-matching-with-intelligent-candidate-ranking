@@ -19,6 +19,7 @@ from app.models.consent import ConsentRecord
 from app.models.email_log import EmailLog
 from app.models.email_optout import EmailOptOut
 from app.models.resume import Resume
+from app.models.saved_job import SavedJob
 from app.models.user import User
 from app.routers.auth import check_credentials
 from app.services.ranking import refresh_rankings
@@ -152,6 +153,7 @@ def export_my_data(request: Request, db: Session = Depends(get_db), current_user
     consents = db.query(ConsentRecord).filter(ConsentRecord.user_id == current_user.id).order_by(ConsentRecord.id).all()
     events = db.query(ApplicationEvent).filter(ApplicationEvent.application_id.in_(app_ids)).order_by(ApplicationEvent.id).all() if app_ids else []
     notes = db.query(ApplicantNote).filter(ApplicantNote.application_id.in_(app_ids)).order_by(ApplicantNote.id).all() if app_ids else []
+    saved = db.query(SavedJob).filter(SavedJob.user_id == current_user.id).order_by(SavedJob.id).all()
     data = {
         "exported_at": _iso(utcnow()),
         "profile": {
@@ -184,6 +186,7 @@ def export_my_data(request: Request, db: Session = Depends(get_db), current_user
         "recruiter_notes_about_you": [
             {"application_id": n.application_id, "note": n.note, "tags": n.tags, "written_at": _iso(n.created_at)} for n in notes
         ],
+        "saved_jobs": [{"job_id": s.job_id, "saved_at": _iso(s.created_at)} for s in saved],
         "emails_received": [{"subject": e.subject, "message": e.message_body, "sent_at": _iso(e.sent_at)} for e in emails],
         "consents": [{"kind": c.kind, "version": c.version, "accepted_at": _iso(c.accepted_at)} for c in consents],
     }
@@ -252,6 +255,7 @@ def delete_my_account(
         db.query(ApplicantNote).filter(ApplicantNote.application_id.in_(app_ids)).delete(synchronize_session=False)
     db.query(Application).filter(Application.user_id == user_id).delete(synchronize_session=False)
     db.query(Resume).filter(Resume.user_id == user_id).delete(synchronize_session=False)
+    db.query(SavedJob).filter(SavedJob.user_id == user_id).delete(synchronize_session=False)
     db.query(ConsentRecord).filter(ConsentRecord.user_id == user_id).delete(synchronize_session=False)
     db.query(EmailOptOut).filter(EmailOptOut.email == email).delete(synchronize_session=False)
     db.delete(user)

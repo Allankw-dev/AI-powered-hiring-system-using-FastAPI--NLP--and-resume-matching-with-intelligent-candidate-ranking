@@ -1,5 +1,7 @@
 import streamlit as st
 
+import router
+import session
 import theme
 from api import sign_up, login, error_message
 
@@ -7,12 +9,7 @@ from api import sign_up, login, error_message
 def render():
     # Redirect if already logged in
     if st.session_state.get("token"):
-        role = st.session_state.get("role", "candidate")
-        if role == "admin":
-            st.session_state["page"] = "Admin Panel"
-        else:
-            st.session_state["page"] = "Dashboard"
-        st.rerun()
+        router.after_login()
 
     aside, center = st.columns([1, 1.1], gap="large")
 
@@ -36,13 +33,13 @@ def render():
 
             # Both boxes start UNTICKED and are separate: nothing is agreed to on your behalf.
             st.markdown(
-                'Please read the <a href="?nav=Terms%20of%20Service" target="_blank" rel="noopener">Terms of Service</a> and the '
-                '<a href="?nav=Privacy%20Policy" target="_blank" rel="noopener">Privacy Policy</a> (each opens in a new tab).',
+                'Please read the <a href="terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and the '
+                '<a href="privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> (each opens in a new tab).',
                 unsafe_allow_html=True,
             )
             accepted_terms = st.checkbox("I have read and agree to the Terms of Service and the Privacy Policy", value=False)
             confirm_adult = st.checkbox("I confirm that I am 18 years old or older", value=False)
-            submitted = st.form_submit_button("Create account", type="primary", use_container_width=True)
+            submitted = st.form_submit_button("Create account", type="primary", width="stretch")
 
         if submitted:
             if not full_name or not email or not password or not confirm_password:
@@ -62,22 +59,13 @@ def render():
                         login_response = login(email, password)
                     if login_response.status_code == 200:
                         data = login_response.json()
-                        st.session_state["token"] = data.get("access_token")
-                        st.session_state["role"] = data.get("role", "candidate")
-                        st.session_state["user_email"] = email
-                        role = data.get("role", "candidate")
-                        if role == "admin":
-                            st.session_state["page"] = "Admin Panel"
-                        else:
-                            st.session_state["page"] = "Dashboard"
-                        st.rerun()
+                        session.sign_in(data.get("access_token"), data.get("role", "candidate"), email.strip().lower())
+                        router.after_login()
                     else:
                         st.session_state["flash"] = "Your account is ready. Log in to continue."
-                        st.session_state["page"] = "Login"
-                        st.rerun()
+                        router.go("Login")
                 else:
                     st.error(error_message(response, "Sign up failed."))
 
         if st.button("I already have an account", key="signup_login", type="tertiary"):
-            st.session_state.page = "Login"
-            st.rerun()
+            router.go("Login")

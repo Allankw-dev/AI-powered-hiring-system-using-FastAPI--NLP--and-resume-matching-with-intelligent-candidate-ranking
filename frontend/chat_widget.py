@@ -1,93 +1,71 @@
 """Hira chat bubble.
 
-Streamlit does not run <script> tags or inline event handlers that come from
-st.markdown(..., unsafe_allow_html=True), so the widget is built by a tiny
-script inside a zero-height components.html iframe that attaches the bubble to
-the parent page. The backend URL comes from API_BASE_URL (st.secrets["API_URL"]),
-and all chat text is rendered as DOM text nodes (never innerHTML), so model
-output can not inject HTML.
+The widget is built by a small script that attaches it to the page body, outside the part Streamlit redraws, so an open
+conversation survives clicks elsewhere. The backend URL comes from API_BASE_URL (st.secrets["API_URL"]), and all chat
+text is rendered as DOM text nodes (never innerHTML), so model output can not inject HTML.
 """
 import json
+import re
 
-import streamlit.components.v1 as components
+import streamlit as st
 
-_CSS = r""".chat-bubble-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 9999; }
-/* This stylesheet is injected into the whole page, so every rule must stay scoped to the widget. */
-.chat-bubble-wrap, .ai-chat-window { font-family: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif; }
+_CSS = r""".chat-bubble-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 940; }
+/* This stylesheet is added to the whole page, so every rule must stay scoped to the widget. Colours come from assets/app.css. */
+.chat-bubble-wrap, .ai-chat-window { font-family: var(--body); }
 .ai-chat-window *, .ai-chat-window *::before, .ai-chat-window *::after { box-sizing: border-box; }
+.bubble-btn { height: 52px; padding: 0 20px 0 16px; border-radius: 26px; background: var(--action); color: var(--on-action); border: 0; cursor: pointer; display: flex; align-items: center; gap: 9px; font: 700 15px var(--body); box-shadow: var(--float); transition: background-color .15s; }
+.bubble-btn:hover { background: var(--action-hover); }
 
-/* Bubble: a plain forest-green circle labelled AI (the old orbiting rings are hidden). */
-.bubble-btn { width: 56px; height: 56px; border-radius: 50%; background: #0B6A82; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(11,106,130,0.35); transition: background-color .15s; }
-.bubble-btn:hover { background: #0A5568; }
-.orbital-container { display: flex; align-items: center; justify-content: center; }
-.ai-ring, .ai-dot, .ai-header-ring { display: none; }
-.ai-core, .ai-header-core { position: static; width: auto; height: auto; background: none; box-shadow: none; animation: none; color: #fff; font-weight: 700; font-size: 17px; letter-spacing: .02em; }
-.ai-core::after, .ai-header-core::after { content: "AI"; }
-.ai-header-core { background: #0B6A82; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; }
-.ai-header-orbital { width: 34px; height: 34px; }
+.ai-chat-window { position: fixed; bottom: 88px; right: 24px; z-index: 960; width: 370px; max-width: calc(100vw - 32px); height: 540px; max-height: calc(100vh - 120px); background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--float); transform-origin: bottom right; transition: opacity .18s, transform .18s, visibility .18s; }
+.ai-chat-window.ai-hidden { transform: scale(0.96); opacity: 0; pointer-events: none; visibility: hidden; }
+.ai-chat-header { padding: 13px 14px 13px 16px; border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.ai-header-name { font: 800 17px var(--display); }
+.ai-header-status { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.ai-close-btn { background: none; border: none; cursor: pointer; color: var(--ink); font-size: 16px; padding: 8px 10px; border-radius: 8px; margin-left: auto; }
+.ai-close-btn:hover { background: var(--sunken); }
+.ai-note { padding: 9px 16px; font-size: 12.5px; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--rule); }
 
-.ai-chat-window { position: fixed; bottom: 92px; right: 24px; width: 360px; max-width: calc(100vw - 32px); height: 520px; max-height: calc(100vh - 120px); background: #FFFFFF; border: 1px solid #9DB2BB; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 36px rgba(16,38,59,0.22); transform-origin: bottom right; transition: opacity .18s, transform .18s; z-index: 9998; color: #10263B; }
-.ai-chat-window.ai-hidden { transform: scale(0.96); opacity: 0; pointer-events: none; }
-
-.ai-chat-header { padding: 12px 14px; background: #D9EEF3; border-bottom: 1px solid #D5E0E4; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.ai-header-name { font-size: 14px; font-weight: 700; color: #10263B; }
-.ai-header-status { font-size: 12px; color: #465B6C; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
-.ai-status-dot { width: 6px; height: 6px; background: #2F7D5B; border-radius: 50%; }
-.ai-close-btn { background: none; border: none; cursor: pointer; color: #10263B; font-size: 16px; padding: 6px 8px; border-radius: 6px; margin-left: auto; }
-.ai-close-btn:hover { background: rgba(16,38,59,0.08); }
-
-.ai-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #F4F8F9; }
-.ai-msg { display: flex; gap: 8px; align-items: flex-end; }
-.ai-msg.ai-user { flex-direction: row-reverse; }
-.ai-avatar { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; background: #D9EEF3; }
-.ai-avatar.ai-uav { background: #0B6A82; }
-.ai-bubble { max-width: 80%; padding: 9px 13px; border-radius: 12px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
-.ai-bubble.ai-bot { background: #FFFFFF; border: 1px solid #D5E0E4; color: #10263B; border-bottom-left-radius: 3px; }
-.ai-bubble.ai-usr { background: #0B6A82; color: #FFFFFF; border-bottom-right-radius: 3px; }
-
-.ai-typing { display: flex; gap: 4px; align-items: center; padding: 12px 14px; }
-.ai-typing span { width: 7px; height: 7px; background: #0F7C96; border-radius: 50%; animation: aiBounce 1.4s infinite; }
+.ai-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--page); }
+.ai-msg { display: flex; }
+.ai-msg.ai-user { justify-content: flex-end; }
+.ai-bubble { max-width: 85%; padding: 10px 14px; border-radius: 14px; font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.ai-bubble.ai-bot { background: var(--surface); border: 1px solid var(--rule); border-bottom-left-radius: 4px; }
+.ai-bubble.ai-usr { background: var(--action); color: var(--on-action); border-bottom-right-radius: 4px; }
+.ai-typing { display: flex; gap: 4px; align-items: center; padding: 6px 2px; }
+.ai-typing span { width: 7px; height: 7px; background: var(--p1); border-radius: 50%; animation: aiBounce 1.4s infinite; }
 .ai-typing span:nth-child(2) { animation-delay: 0.2s; }
 .ai-typing span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes aiBounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
 
-.ai-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 12px; flex-shrink: 0; background: #F4F8F9; }
-.ai-qbtn { padding: 5px 12px; background: #FFFFFF; border: 1px solid #9DB2BB; border-radius: 999px; color: #0B6A82; font-size: 13px; cursor: pointer; font-family: inherit; }
-.ai-qbtn:hover { background: #D9EEF3; }
-
-.ai-input-area { padding: 10px 12px; border-top: 1px solid #D5E0E4; display: flex; gap: 8px; align-items: center; flex-shrink: 0; background: #FFFFFF; }
-.ai-input { flex: 1; padding: 9px 12px; background: #FFFFFF; border: 1px solid #9DB2BB; border-radius: 6px; color: #10263B; font-size: 14px; outline: none; resize: none; font-family: inherit; }
-.ai-input:focus { border-color: #0B6A82; box-shadow: 0 0 0 1px #0B6A82; }
-.ai-input::placeholder { color: #566B7B; }
-.ai-note { padding: 8px 14px; font-size: 12px; line-height: 1.45; color: #465B6C; background: #FFFFFF; border-bottom: 1px solid #D5E0E4; }
-.bubble-btn:focus-visible, .ai-close-btn:focus-visible, .ai-qbtn:focus-visible, .ai-send:focus-visible, .ai-input:focus-visible { outline: 3px solid #0B6A82; outline-offset: 2px; }
-.ai-send { width: 38px; height: 38px; background: #0B6A82; border: none; border-radius: 6px; cursor: pointer; color: white; font-size: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-.ai-send:hover { background: #0A5568; }
+.ai-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 12px; flex-shrink: 0; background: var(--page); }
+.ai-qbtn { padding: 6px 12px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 999px; color: var(--action); font: 13px var(--body); cursor: pointer; }
+.ai-qbtn:hover { background: var(--teal-wash); }
+.ai-input-area { padding: 10px 12px; border-top: 1px solid var(--rule); display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.ai-input { flex: 1; padding: 9px 12px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 10px; color: var(--ink); font: 14.5px var(--body); outline: none; resize: none; }
+.ai-input:focus { border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+.ai-input::placeholder { color: var(--muted); opacity: 1; }
+.ai-send { height: 40px; padding: 0 14px; background: var(--action); border: none; border-radius: 10px; cursor: pointer; color: var(--on-action); font: 700 14px var(--body); flex-shrink: 0; }
+.ai-send:hover { background: var(--action-hover); }
+/* phones: stay above the bottom menu, and wait until the cookie notice is gone */
+@media (max-width: 720px) {
+  .chat-bubble-wrap { bottom: calc(80px + env(safe-area-inset-bottom)); right: 14px; }
+  .ai-chat-window { bottom: calc(76px + env(safe-area-inset-bottom)); right: 16px; }
+  body:has(.st-key-cookie_notice) .chat-bubble-wrap { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .ai-chat-window, .ai-typing span { transition: none; animation: none; } }"""
 
 _MARKUP = r"""<div class="chat-bubble-wrap">
-    <button class="bubble-btn" id="hiraBubble" aria-label="Open chat">
-        <div class="orbital-container">
-            <div class="ai-ring ai-ring-1"></div>
-            <div class="ai-ring ai-ring-2"></div>
-            <div class="ai-ring ai-ring-3"></div>
-            <div class="ai-dot ai-dot-1"></div>
-            <div class="ai-dot ai-dot-2"></div>
-            <div class="ai-core"></div>
-        </div>
+    <button class="bubble-btn" id="hiraBubble" aria-label="Open the AI chat assistant">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h14v10H9l-4 4v-4H3z"/></svg>
+        Ask AI
     </button>
 </div>
 
 <div class="ai-chat-window ai-hidden" id="aiChatWindow" role="dialog" aria-label="Hira, AI assistant">
     <div class="ai-chat-header">
-        <div class="ai-header-orbital">
-            <div class="ai-header-ring ahr1"></div>
-            <div class="ai-header-ring ahr2"></div>
-            <div class="ai-header-core"></div>
-        </div>
-        <div style="flex:1">
-            <div class="ai-header-name">Hira — AI Assistant</div>
-            <div class="ai-header-status"><div class="ai-status-dot"></div> AI assistant · can make mistakes</div>
+        <div>
+            <div class="ai-header-name">Hira</div>
+            <div class="ai-header-status">AI assistant, can make mistakes</div>
         </div>
         <button class="ai-close-btn" id="hiraClose" aria-label="Close chat">✕</button>
     </div>
@@ -96,24 +74,20 @@ _MARKUP = r"""<div class="chat-bubble-wrap">
 
     <div class="ai-messages" id="aiMessages" aria-live="polite">
         <div class="ai-msg">
-            <div class="ai-avatar">🤖</div>
-            <div class="ai-bubble ai-bot">
-                👋 Hi! I'm <strong>Hira</strong>, your AI hiring assistant.<br><br>
-                Ask me anything — resume tips, job matching, scoring, interview advice, or anything else!
-            </div>
+            <div class="ai-bubble ai-bot">Hi, I'm <strong>Hira</strong>, an AI assistant. Ask me about resumes, how scoring works, or preparing for an interview.</div>
         </div>
     </div>
 
     <div class="ai-quick" id="aiQuickReplies">
-        <button class="ai-qbtn" data-q="How does AI scoring work?">How scoring works?</button>
+        <button class="ai-qbtn" data-q="How does AI scoring work?">How does scoring work?</button>
         <button class="ai-qbtn" data-q="Give me resume tips">Resume tips</button>
-        <button class="ai-qbtn" data-q="How do I apply for jobs?">How to apply?</button>
+        <button class="ai-qbtn" data-q="How do I apply for jobs?">How do I apply?</button>
         <button class="ai-qbtn" data-q="What are the resume consistency checks?">Resume checks</button>
     </div>
 
     <div class="ai-input-area">
-        <textarea class="ai-input" id="aiChatInput" placeholder="Ask me anything..." rows="1"></textarea>
-        <button class="ai-send" id="hiraSend" aria-label="Send">➤</button>
+        <textarea class="ai-input" id="aiChatInput" placeholder="Ask a question" aria-label="Your question" rows="1"></textarea>
+        <button class="ai-send" id="hiraSend">Send</button>
     </div>
 </div>"""
 
@@ -122,13 +96,9 @@ _JS = r"""(function () {
   var CSS = __CSS__;
   var MARKUP = __MARKUP__;
 
-  var P, doc;
-  try { P = window.parent; doc = P.document; void doc.body; } catch (e) { return; }
+  var P = window, doc = document;
 
-  // This iframe only hosts the script. Its empty slot is hidden by a CSS rule in theme.py. (Hiding it from here with
-  // an inline style does not work: Streamlit reuses that DOM node for other elements later, and they would vanish too.)
-
-  // Streamlit may reload this iframe on reruns: rebuild cleanly each time.
+  // Streamlit may run this again (for example after moving to another page): rebuild cleanly each time.
   ['hira-root', 'hira-style'].forEach(function (id) {
     var old = doc.getElementById(id); if (old) old.remove();
   });
@@ -164,17 +134,15 @@ _JS = r"""(function () {
 
   function addMessage(text, isUser) {
     var wrap = doc.createElement('div'); wrap.className = 'ai-msg' + (isUser ? ' ai-user' : '');
-    var av = doc.createElement('div'); av.className = 'ai-avatar' + (isUser ? ' ai-uav' : '');
-    av.textContent = isUser ? '\uD83D\uDC64' : '\uD83E\uDD16';
     var bubble = doc.createElement('div'); bubble.className = 'ai-bubble ' + (isUser ? 'ai-usr' : 'ai-bot');
     renderRich(bubble, text);
-    wrap.appendChild(av); wrap.appendChild(bubble); msgs.appendChild(wrap);
+    wrap.appendChild(bubble); msgs.appendChild(wrap);
     msgs.scrollTop = msgs.scrollHeight;
   }
 
   function addTyping() {
     var wrap = doc.createElement('div'); wrap.className = 'ai-msg'; wrap.id = 'aiTyping';
-    wrap.innerHTML = '<div class="ai-avatar">\uD83E\uDD16</div><div class="ai-bubble ai-bot">' +
+    wrap.innerHTML = '<div class="ai-bubble ai-bot">' +
       '<div class="ai-typing"><span></span><span></span><span></span></div></div>';
     msgs.appendChild(wrap); msgs.scrollTop = msgs.scrollHeight;
     return wrap;
@@ -233,7 +201,7 @@ _JS = r"""(function () {
     b.addEventListener('click', function () { send(b.getAttribute('data-q')); });
   });
 
-  // restore the conversation after a reload of this helper iframe
+  // restore the conversation after a rebuild
   state.log.forEach(function (m) { addMessage(m.t, m.u); });
   if (state.log.length) quick.style.display = 'none';
   setOpen(state.open);
@@ -245,14 +213,13 @@ def build_html(api_url: str) -> str:
         _JS.replace("__API__", json.dumps(api_url.rstrip("/")))
         .replace("__CSS__", json.dumps(_CSS))
         .replace("__MARKUP__", json.dumps(_MARKUP))
-        .replace("</", "<\\/")  # a payload must never be able to close the <script> tag
     )
-    return "<script>" + script + "</script>"
+    # Written as \\u003c, "<" means the same inside a JavaScript string, but nothing can close the <script> tag, and the
+    # browser-side sanitizer (which drops any script that seems to contain tags) leaves it alone.
+    script = re.sub(r"<(?=[/!\w])", r"\\u003c", script)
+    return '<div id="hira-loader"><script>' + script + "</script></div>"
 
 
 def render(api_url: str) -> None:
-    doc = (
-        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Chat assistant loader</title></head>'
-        "<body>" + build_html(api_url) + "</body></html>"
-    )
-    components.html(doc, height=0)
+    # Safe to run as JavaScript: the only thing that varies is our own API address, and it is JSON-encoded.
+    st.html(build_html(api_url), unsafe_allow_javascript=True)

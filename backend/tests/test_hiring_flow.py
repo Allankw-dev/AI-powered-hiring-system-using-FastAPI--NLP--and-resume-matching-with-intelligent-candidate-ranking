@@ -182,3 +182,21 @@ def test_admin_email_body_is_html_escaped(monkeypatch):
     monkeypatch.setattr(email_service, "send_email", lambda to, subject, body, headers=None: captured.update(body=body))
     email_service.send_admin_email("a@b.com", "Subject", "<script>alert(1)</script>\nSecond line")
     assert "<script>" not in captured["body"] and "&lt;script&gt;" in captured["body"] and "<br>" in captured["body"]
+
+
+def test_a_decision_can_be_undone_but_a_withdrawal_cannot(client, admin_headers, candidate_headers):
+    job_id = create_job(client, admin_headers)["id"]
+    resume_id = upload_txt(client, candidate_headers).json()["id"]
+    app_id = client.post("/applications/", json={"job_id": job_id, "resume_id": resume_id}, headers=candidate_headers).json()["application_id"]
+    reopen = f"/admin/applications/{app_id}/reopen"
+
+    assert client.post(reopen, headers=admin_headers).status_code == 400  # nothing decided yet
+    client.post(f"/admin/applications/{app_id}/reject", headers=admin_headers)
+    assert client.post(reopen, headers=candidate_headers).status_code == 403
+    assert client.post(reopen, headers=admin_headers).status_code == 200
+    mine = client.get("/applications/my", headers=candidate_headers).json()[0]
+    assert mine["status"] == "submitted" and [s["kind"] for s in mine["timeline"]] == ["submitted", "rejected", "reopened"]
+
+    client.post(f"/applications/{app_id}/withdraw", headers=candidate_headers)
+    assert client.post(reopen, headers=admin_headers).status_code == 400
+    assert client.post("/admin/applications/9999/reopen", headers=admin_headers).status_code == 404

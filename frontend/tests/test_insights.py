@@ -70,6 +70,21 @@ def test_paginate_clamps_the_page():
     assert insights.paginate([], 1, 10) == ([], 1, 1)
 
 
+def test_chart_numbers():
+    rows = [{"overall_score": 100, "skills_score": 50, "missing_skills": ["Docker", "git", "docker"]},
+            {"overall_score": 0, "skills_score": 100, "missing_skills": ["docker"]}, {"overall_score": None, "skills_score": None}, {"overall_score": 20}]
+    assert insights.score_spread(rows) == [("80 to 100", 1), ("60 to 79", 0), ("40 to 59", 0), ("20 to 39", 1), ("0 to 19", 1)]
+    averages = insights.part_averages(rows)
+    assert averages["skills_score"] == 75 and averages["semantic_score"] is None
+    assert insights.missing_skills(rows) == [("docker", 2), ("git", 1)] and insights.missing_skills([]) == []
+
+
+def test_chart_and_labels_treat_names_as_text():
+    chart = theme.bar_rows([("<img src=x onerror=alert(1)>", 0, "0", "t1")])
+    assert "<img" not in chart and "&lt;img" in chart  # and no division by zero when every value is 0
+    assert theme.label("[x](javascript:1) **b**") == r"\[x\]\(javascript\:1\) \*\*b\*\*"
+
+
 def _rows():
     return [{"applicant_name": "=HYPERLINK(\"http://evil\",\"x\")", "applicant_email": "a@example.com", "job_title": "Dev", "company": "Co",
              "status": "shortlisted", "overall_score": 80.5, "semantic_score": 70, "skills_score": 100, "experience_score": 100,

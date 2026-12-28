@@ -24,11 +24,7 @@ def _flag_text(flag: str) -> str:
 
 
 def render():
-    theme.page_header("Upload resume", "Upload a PDF or text file. We read it to find your skills and years of experience.", illustration="sheet")
-
-    if not st.session_state.get("token"):
-        st.warning("Please log in first.")
-        return
+    theme.page_header("Your resumes", "Upload a PDF or text file. We read it to find your skills and years of experience.")
 
     uploaded_file = st.file_uploader("Resume file (PDF or TXT)", type=["pdf", "txt"])
 
@@ -40,24 +36,23 @@ def render():
             skills = result.get("skills") or []
             flags = result.get("risk_flags") or []
             st.success(f"Uploaded {result.get('file_name', 'your resume')}.")
-            st.markdown(
+            theme.html(
                 '<div class="ah-panel">'
                 f"<h3>What we found</h3>"
                 f'<div class="meta">{esc(theme.years(result.get("experience_years", 0)))} years of experience</div>'
-                + (f"<b>Skills</b>{theme.skill_chips(skills)}" if skills else "<p class=\"ah-note\">No known skills were found in the text.</p>")
+                + (f"<b>Skills</b>{theme.skill_chips(skills, have=True)}" if skills else "<p class='ah-note'>No known skills were found in the text.</p>")
                 + (
                     '<p class="ah-note" style="margin-top:1rem"><b>Worth a second look:</b> '
                     + esc(", ".join(_flag_text(f) for f in flags))
                     + ". If one of these is a mistake in your file, fix it and upload the file again.</p>"
                     if flags else ""
                 )
-                + "</div>",
-                unsafe_allow_html=True,
+                + "</div>"
             )
         else:
             st.error(error_message(response, "Upload failed."))
 
-    theme.section_title("Your resumes")
+    theme.section_title("Uploaded")
     response = my_resumes()
     if response.status_code != 200:
         st.error("Could not load your resumes. Refresh the page to try again.")
@@ -82,18 +77,18 @@ def render():
         count = used.get(rid, 0)
         sub = f'{esc(theme.years(r.get("experience_years", 0)))} years of experience found' + (f", used in {theme.plural(count, 'application')}" if count else "")
         with st.container(key=f"resume_{rid}"):
-            st.markdown(theme.ledger([
-                '<div class="ah-card"><div class="ah-card-head">'
+            theme.html(
+                '<div class="ah-card-head">'
                 f'{theme.tile(name)}'
                 f'<div class="grow"><div class="ah-row-title">{esc_stored(name)}</div><div class="ah-row-sub">{sub}</div></div>'
                 f'{theme.chip(CHECK_LABEL.get(status, "Waiting for a person to review"), kinds.get(status, "submitted"))}'
-                "</div></div>"
-            ]), unsafe_allow_html=True)
+                "</div>"
+            )
             if not count:
                 with st.expander("Delete this resume"):
                     st.write("This removes the file and everything we read from it. It cannot be undone.")
                     sure = st.checkbox("Yes, delete this resume", key=f"del_sure_{rid}", value=False)
-                    with st.container(key=f"danger-resume-{rid}"):
+                    with st.container(key=f"danger_resume_{rid}"):
                         if st.button("Delete resume", key=f"del_{rid}", disabled=not sure):
                             resp = delete_resume(rid)
                             if resp.status_code == 200:

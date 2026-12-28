@@ -10,7 +10,12 @@ from pathlib import Path
 import requests
 import streamlit as st
 
-LEGAL_VERSION = "2026-11-01"
+import router
+import switcher
+import theme
+from safe import esc
+
+LEGAL_VERSION = "2026-12-28"
 LEGAL_DIR = Path(__file__).resolve().parents[1] / "legal"
 LEGAL_PAGES = {
     "Privacy Policy": "privacy-policy.md",
@@ -18,8 +23,6 @@ LEGAL_PAGES = {
     "Cookie Policy": "cookie-policy.md",
     "Refund Policy": "refund-policy.md",
 }
-# Pages anybody may open without signing in (used by the route guard in app.py).
-PUBLIC_EXTRA_PAGES = [*LEGAL_PAGES, "Contact", "Unsubscribe"]
 GITHUB_PROFILE = "https://github.com/Allankw-dev"
 
 
@@ -48,35 +51,22 @@ def _fill(text: str) -> str:
                 .replace("{{OPERATOR_NAME}}", op["name"])
                 .replace("{{OPERATOR_LOCATION}}", op["location"])
                 .replace("{{CONTACT_EMAIL}}", op["email_or_fallback"]))
-    # In-app view: the footer buttons do the navigating, so turn "[Cookie Policy](cookie-policy.md)" into plain bold text.
-    return re.sub(r"\[([^\]]+)\]\((?:\?nav=[^)]+|[a-z-]+\.md)\)", r"**\1**", text)
-
-
-def _go(page: str):
-    st.session_state.page = page
-    st.rerun()
+    # In the app every document has its own address, which is the file name without ".md".
+    return re.sub(r"\[([^\]]+)\]\(([a-z-]+)\.md\)", r"[\1](\2)", text)
 
 
 def render_legal(page: str):
     path = LEGAL_DIR / LEGAL_PAGES[page]
-    st.markdown('<div class="legal-doc">', unsafe_allow_html=True)
-    if path.is_file():
-        st.markdown(_fill(path.read_text(encoding="utf-8")))
-    else:
-        st.error("This document could not be loaded. Please contact us.")
-    st.markdown("</div>", unsafe_allow_html=True)
-    st.markdown("---")
-    if st.button("← Back to home", key="legal_back"):
-        _go("Home")
-    cols = st.columns(len(LEGAL_PAGES))
-    for col, name in zip(cols, LEGAL_PAGES):
-        if col.button(name, key=f"legal_other_{name}", use_container_width=True, disabled=(name == page)):
-            _go(name)
+    with st.container(key="legal_doc"):
+        if path.is_file():
+            st.markdown(_fill(path.read_text(encoding="utf-8")))
+        else:
+            st.error("This document could not be loaded. Please contact us.")
 
 
 def render_contact():
     op = operator()
-    st.markdown("## Contact and business details")
+    theme.page_header("Contact and business details")
     st.markdown(f"""
 **Service:** AI Hiring System (a free resume-screening and ranking tool)
 **Operated by:** {op['name']} (an individual, running this as an independent project)
@@ -88,23 +78,21 @@ def render_contact():
 For anything else (correction, objection, human review of a score, a complaint) write to the contact above.
 """)
     st.caption(f"Legal texts version {LEGAL_VERSION}")
-    if st.button("← Back to home", key="contact_back"):
-        _go("Home")
 
 
 def render_footer():
     """Legal links on every page, plus who is behind the service."""
     op = operator()
     with st.container(key="site_footer"):
-        cols = st.columns(5)
-        for col, name in zip(cols, [*LEGAL_PAGES, "Contact"]):
-            if col.button(name, key=f"footer_{name}", type="tertiary"):
-                _go(name)
-        contact = f" · {op['email']}" if op["email"] else ""
-        st.markdown(
-            f'<div class="legal-footer">AI Hiring System is operated by {op["name"]}, {op["location"]}{contact}. '
-            "Free to use. Candidates must be 18 or older.</div>",
-            unsafe_allow_html=True,
+        with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
+            with st.container(horizontal=True, gap="medium", width="content"):
+                for name in [*LEGAL_PAGES, "Contact"]:
+                    st.page_link(router.page(name), label=name)
+            switcher.render()
+        contact = f", {esc(op['email'])}" if op["email"] else ""
+        theme.html(
+            f'<div class="legal-footer">AI Hiring System is operated by {esc(op["name"])}, {esc(op["location"])}{contact}. '
+            "Free to use. Candidates must be 18 or older.</div>"
         )
 
 
@@ -113,25 +101,23 @@ def render_cookie_notice():
     the two buttons are equally prominent. If tracking is ever added this MUST become an opt-in."""
     if st.session_state.get("cookie_notice_ok"):
         return
-    with st.container(border=True, key="cookie_notice"):
+    with st.container(key="cookie_notice"):
         st.markdown(
-            "**Cookies:** this site uses one security cookie that it needs in order to work. "
+            "**Cookies:** this site uses only the cookies it needs to work, for security and to keep you signed in. "
             "There are no tracking or advertising cookies."
         )
-        c1, c2, _ = st.columns([1, 2, 6])
-        if c1.button("Got it", key="cookie_ok"):
-            st.session_state.cookie_notice_ok = True
-            st.rerun()
-        if c2.button("Read the cookie policy", key="cookie_read"):
-            st.session_state.cookie_notice_ok = True
-            _go("Cookie Policy")
+        with st.container(horizontal=True):
+            if st.button("Got it", key="cookie_ok"):
+                st.session_state.cookie_notice_ok = True
+                st.rerun()
+            if st.button("Read the cookie policy", key="cookie_read"):
+                st.session_state.cookie_notice_ok = True
+                router.go("Cookie Policy")
 
 
 def render_unsubscribe(api_base_url: str):
     token = st.session_state.get("unsubscribe_token", "")
-    st.markdown("## Unsubscribe from application emails")
-    if st.button("← Back to home", key="unsub_back"):
-        _go("Home")
+    theme.page_header("Unsubscribe from application emails")
     if not token:
         st.info("This page needs the link from the bottom of one of our emails.")
         return

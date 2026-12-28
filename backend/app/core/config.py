@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = ""            # comma separated. Empty = only FRONTEND_URL (+ localhost in dev)
     ALLOWED_HOSTS: str = ""           # optional comma separated Host allow-list, e.g. "api.example.com"
     TRUSTED_PROXY_HOPS: int = 1       # proxies in front of the app (for rate-limit IPs)
+    FRONTEND_PROXY_KEY: SecretStr = SecretStr("")  # same value in the Streamlit secrets: lets the frontend say which visitor it acts for
     HSTS_ENABLED: bool = True         # Strict-Transport-Security (only sent in production)
 
     # ── Who runs the service (shown in the legal pages and in email footers) ──
@@ -90,6 +91,9 @@ class Settings(BaseSettings):
             raise ValueError("ENVIRONMENT must be one of: production, development, test.")
         self.ENVIRONMENT = env
         dev_like = env in _DEV_ENVIRONMENTS
+
+        if 0 < len(self.FRONTEND_PROXY_KEY.get_secret_value()) < 32:
+            raise ValueError("FRONTEND_PROXY_KEY must be at least 32 characters (or empty to turn it off).")
 
         # Always name the driver explicitly. A bare "postgresql://" means psycopg2
         # on SQLAlchemy <= 2.0 but psycopg (v3) on 2.1+, and we ship psycopg2.

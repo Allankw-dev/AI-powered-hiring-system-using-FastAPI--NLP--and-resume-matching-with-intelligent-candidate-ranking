@@ -1,14 +1,12 @@
 """Run from the frontend/tests folder:  python test_chat_widget.py"""
 import json
 import pathlib
+import re
 import sys
 import types
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-st, comp, v1 = (types.ModuleType(n) for n in ("streamlit", "streamlit.components", "streamlit.components.v1"))
-v1.html = lambda *a, **k: None
-comp.v1, st.components = v1, comp
-sys.modules.update({"streamlit": st, "streamlit.components": comp, "streamlit.components.v1": v1})
+sys.modules["streamlit"] = types.ModuleType("streamlit")
 
 import chat_widget  # noqa: E402
 
@@ -20,7 +18,7 @@ def test_placeholders_replaced_and_url_escaped():
 
 
 def test_payload_cannot_close_script_tag():
-    body = chat_widget.build_html("https://x.test")[len("<script>"):-len("</script>")]
+    body = chat_widget.build_html("https://x.test").split("<script>", 1)[1].rsplit("</script>", 1)[0]
     assert "</" not in body
 
 
@@ -29,12 +27,11 @@ def test_no_inline_handlers_left_in_markup():
         assert needle not in chat_widget._MARKUP
 
 
-def test_empty_iframe_slot_is_hidden_by_css_not_by_inline_style():
-    """Streamlit reuses DOM nodes between runs, so an inline display:none set by the widget ends up hiding unrelated
-    content (the applications list vanished). The slot is hidden by a CSS rule instead."""
-    assert "holder.style.display" not in chat_widget._MARKUP and "style.display = 'none';\n  } catch" not in chat_widget._MARKUP
-    theme_css = (pathlib.Path(__file__).resolve().parent.parent / "theme.py").read_text(encoding="utf-8")
-    assert '[data-testid="stElementContainer"]:has(> iframe)' in theme_css
+def test_the_loader_leaves_no_gap_and_uses_the_shared_colours():
+    css = (pathlib.Path(__file__).resolve().parent.parent / "assets" / "app.css").read_text(encoding="utf-8")
+    assert "#hira-loader" in css and 'id="hira-loader"' in chat_widget.build_html("https://x.test")
+    for name in set(re.findall(r"var\((--[\w-]+)\)", chat_widget._CSS)):
+        assert f"{name}:" in css, f"{name} is not defined in app.css"
 
 
 if __name__ == "__main__":
