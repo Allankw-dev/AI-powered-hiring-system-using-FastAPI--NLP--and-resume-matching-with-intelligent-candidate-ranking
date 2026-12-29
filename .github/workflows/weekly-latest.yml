@@ -49,7 +49,7 @@ jobs:
       - name: The real server starts and answers requests
         run: python -m scripts.smoke_boot
       - name: Known-vulnerability scan
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9  # see ci.yml
       - name: Static security scan
         run: bandit -r app scripts -q -ll
 
@@ -69,4 +69,4 @@ jobs:
           python test_chat_widget.py
           python test_insights.py
       - name: Known-vulnerability scan
-        run: pip-audit -r frontend/requirements.txt
+        run: pip-audit -r frontend/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9  # see ci.yml

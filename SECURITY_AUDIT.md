@@ -90,6 +90,7 @@ Legend: **Fixed** = changed in code, covered by a test. **Manual** = needs you (
 9. **Login limits per person need `FRONTEND_PROXY_KEY`.** All visitors reach the API through one Streamlit server, so without this shared key they share one limit per address. With it, the website names the visitor's address and the API believes it only because the key matches (compared in constant time). A forged header without the key changes nothing (tested). Signed-in requests are limited per account.
 10. **Database role**: use a dedicated Postgres user for the app rather than the project owner, with only the permissions it needs.
 11. Not changed on purpose (not security): resume-fraud flags set at upload still do not reduce the 10% verification score, and the "semantic" score is lexical TF-IDF overlap.
+12. **Accepted for now: Pillow `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), moderate.** A crafted image can crash a program that divides pixels with Pillow's `ImageMath`. No fixed release exists yet (checked 2026-12-28). Pillow is only here because pdfplumber and Streamlit need it; neither they nor this app use `ImageMath`. The dependency scans skip this one advisory and still fail on any other. When a fixed Pillow is released, update the lock file and remove the `--ignore-vuln` option from both workflows.
 
 ---
 
