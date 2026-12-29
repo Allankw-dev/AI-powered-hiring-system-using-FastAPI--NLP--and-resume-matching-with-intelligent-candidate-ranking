@@ -1,8 +1,13 @@
+import asyncio
+from weakref import WeakKeyDictionary
+
+import anyio
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
-from app.core.database import SessionLocal
+from app.core.database import MAX_CONNECTIONS, SessionLocal
 from app.core.security import decode_token, password_fingerprint_matches
 from app.models.user import User
 
@@ -11,15 +16,32 @@ security = HTTPBearer()
 _UNAUTHORIZED = {"WWW-Authenticate": "Bearer"}
 
 
-def get_db():
-    db = SessionLocal()
+DB_WAIT_SECONDS = 15
+_places: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+
+async def get_db():
+    """A database session, handed out only when a connection is free.
+
+    A request that has to wait does so here, without occupying a worker thread. If it waited for the connection inside a
+    thread, waiting requests could take every thread, and the requests holding the connections could never finish:
+    the whole site stood still until the wait timed out (see tests/test_busy_server.py and scripts/load_test.py)."""
+    places = _places.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(MAX_CONNECTIONS))
     try:
-        yield db
-    except Exception:
-        db.rollback()
-        raise
+        async with asyncio.timeout(DB_WAIT_SECONDS):
+            await places.acquire()
+    except TimeoutError:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The site is very busy. Please try again in a moment.",
+                            headers={"Retry-After": "10"}) from None
+    try:
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            with anyio.CancelScope(shield=True):  # give the connection back even if the visitor has gone away
+                await run_in_threadpool(db.close)  # also rolls back anything not committed
     finally:
-        db.close()
+        places.release()
 
 
 def get_current_user(
