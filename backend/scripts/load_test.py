@@ -16,6 +16,7 @@ import http.client
 import json
 import os
 import random
+import secrets
 import shutil
 import socket
 import subprocess
@@ -28,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOST = "127.0.0.1"  # fixed on purpose: this script must never be pointed at a live site
-PASSWORD = "Load-Test-Pass-1"
+PASSWORD = secrets.token_urlsafe(16)  # a new one for the made-up accounts of every run
 JOB_COUNT = 200
 PAUSE = (1.0, 3.0)  # seconds between two clicks of one person; keeps each account below its own rate limit
 
