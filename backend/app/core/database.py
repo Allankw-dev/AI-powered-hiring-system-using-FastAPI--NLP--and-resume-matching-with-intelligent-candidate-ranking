@@ -7,6 +7,9 @@ from app.core.config import settings
 _url = settings.DATABASE_URL.get_secret_value()
 _parsed = make_url(_url)
 _kwargs: dict = {"echo": False, "future": True, "pool_pre_ping": True}
+POOL_SIZE = 5            # connections kept open
+POOL_EXTRA = 10          # extra connections under load
+MAX_CONNECTIONS = POOL_SIZE + POOL_EXTRA
 _LOCAL_HOSTS = {None, "", "localhost", "127.0.0.1", "::1"}
 
 if _url.startswith("sqlite"):
@@ -23,8 +26,8 @@ else:
         _connect_args["sslmode"] = settings.DB_SSLMODE
     _kwargs.update(
         connect_args=_connect_args,
-        pool_size=5,        # connections kept open
-        max_overflow=10,    # extra connections under load
+        pool_size=POOL_SIZE,
+        max_overflow=POOL_EXTRA,
         pool_timeout=30,    # seconds to wait for a connection
         pool_recycle=1800,  # recycle connections every 30 minutes
     )

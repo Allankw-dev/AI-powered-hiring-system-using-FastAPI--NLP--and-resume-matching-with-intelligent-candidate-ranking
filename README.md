@@ -169,6 +169,7 @@ Run these from `backend/` (they use the same `.env` / environment variables as t
 | `python -m scripts.check_env` | Validate your configuration before deploying. Never prints a secret; exits non-zero on problems. |
 | `python -m scripts.check_lock` | Check that `requirements.lock` pins and hashes everything in `requirements.txt` (runs in CI and in the tests). |
 | `python -m scripts.smoke_boot` | Start the real server on a throw-away SQLite database and make real requests. Catches a broken library release that unit tests with mocks would miss. |
+| `python -m scripts.load_test [--people 10 50 100] [--seconds 15]` | See how the API copes with many people at once. Runs its own server on your computer with made-up data; never point load at the live site. |
 | `python -m scripts.enable_rls [--apply]` | Postgres only. Turn on row-level security for every table so Supabase's public REST API cannot read them. Dry run by default; safe to repeat. |
 | `python -m scripts.generate_notices` | Regenerate `THIRD_PARTY_NOTICES.md` (licences of all dependencies and fonts). |
 | `python -m scripts.scan_secrets [--history]` | Scan tracked files (and optionally all past commits) for committed secrets. Output is redacted. |

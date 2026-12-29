@@ -12,11 +12,13 @@ What is different from v1:
   * Raw TF-IDF cosine similarity is rescaled (see SIMILARITY_FULL_MATCH).
 """
 import html
+import math
 import re
+from collections import Counter
 from datetime import datetime
+from typing import NamedTuple
 
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 
 # ──────────────────────────────────────────────────────────────
 # Tunables
@@ -263,24 +265,50 @@ def calculate_skill_gap(job_skills: list, resume_skills: list) -> dict:
     }
 
 
-def calculate_semantic_score(job_text: str, resume_text: str) -> float:
-    """TF-IDF cosine similarity (unigrams+bigrams), rescaled to 0-100."""
-    job_clean = clean_text(job_text)
-    resume_clean = clean_text(resume_text)
-    if not job_clean or not resume_clean:
+_split_terms = TfidfVectorizer(stop_words="english", ngram_range=(1, 2)).build_analyzer()
+_IDF_ONE_TEXT = math.log(3 / 2) + 1  # weight of a term found in one of the two texts; a term found in both weighs 1
+
+
+def _term_weights(text: str) -> dict[str, float]:
+    """Words and word pairs, each weighted 1 + ln(count)."""
+    return {term: 1 + math.log(count) for term, count in Counter(_split_terms(clean_text(text))).items()}
+
+
+def _similarity(a: dict[str, float], b: dict[str, float]) -> float:
+    """TF-IDF cosine similarity of two texts, rescaled to 0-100. The same formula as scikit-learn's TfidfVectorizer
+    (sublinear, smoothed) fitted on just these two texts, without building a model for every pair."""
+    shared = a.keys() & b.keys()
+    if not shared:
         return 0.0
-    try:
-        vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=1, sublinear_tf=True)
-        matrix = vectorizer.fit_transform([job_clean, resume_clean])
-        cosine = float(cosine_similarity(matrix[0:1], matrix[1:2])[0][0])
-    except ValueError:  # e.g. only stop-words left
-        return 0.0
+
+    def length(weights: dict[str, float]) -> float:
+        return math.sqrt(sum((w if term in shared else w * _IDF_ONE_TEXT) ** 2 for term, w in weights.items()))
+
+    cosine = sum(a[term] * b[term] for term in shared) / (length(a) * length(b))
     return round(min(cosine / SIMILARITY_FULL_MATCH, 1.0) * 100, 2)
 
 
-def get_experience_score(job_desc: str, resume_text: str, min_experience: float | None = None) -> tuple:
+def calculate_semantic_score(job_text: str, resume_text: str) -> float:
+    """TF-IDF cosine similarity (unigrams+bigrams), rescaled to 0-100."""
+    return _similarity(_term_weights(job_text), _term_weights(resume_text))
+
+
+class ResumeFacts(NamedTuple):
+    """What matching needs to know about a resume, worked out once however many jobs it is compared with."""
+    text: str
+    lowered: str
+    terms: dict[str, float]
+    skills: list[str]
+    experience: float
+
+
+def read_resume(resume_text: str) -> ResumeFacts:
+    text = _normalize_text(resume_text)
+    return ResumeFacts(text, text.lower(), _term_weights(resume_text), extract_skills(text), estimate_experience(text))
+
+
+def get_experience_score(job_desc: str, have: float, min_experience: float | None = None) -> tuple:
     required = float(min_experience) if min_experience and min_experience > 0 else estimate_experience(job_desc)
-    have = estimate_experience(resume_text)
     score = min(have / required, 1.0) * 100 if required > 0 else 100.0
     return round(score, 2), required, have
 
@@ -297,31 +325,30 @@ def ranking_label(overall_score: float) -> str:
 
 def calculate_match(
     job_desc: str,
-    resume_text: str,
+    resume_text: str | ResumeFacts,
     verification_score: float = 100.0,
     *,
     required_skills: str | None = None,
     min_experience: float | None = None,
     job_title: str = "",
 ) -> dict:
-    """Full match analysis between one job and one resume."""
+    """Full match analysis between one job and one resume (its text, or read_resume(text) to compare it with many jobs)."""
+    resume = resume_text if isinstance(resume_text, ResumeFacts) else read_resume(resume_text)
     job_desc = _normalize_text(job_desc)
     job_text = " ".join(p for p in (job_title, job_desc, _normalize_text(required_skills)) if p)
 
-    semantic_score = calculate_semantic_score(job_text, resume_text)
+    semantic_score = _similarity(_term_weights(job_text), resume.terms)
 
     job_skills = parse_required_skills(required_skills) or extract_skills(job_desc)
-    resume_text_n = _normalize_text(resume_text)
-    resume_low = resume_text_n.lower()
-    resume_skills = extract_skills(resume_text_n)
+    resume_skills = list(resume.skills)
     # custom/ambiguous skills the admin listed explicitly may not be in SKILLS
     for skill in job_skills:
-        if skill not in resume_skills and has_skill(skill, resume_text_n, resume_low):
+        if skill not in resume_skills and has_skill(skill, resume.text, resume.lowered):
             resume_skills.append(skill)
     gap = calculate_skill_gap(job_skills, resume_skills)
     skills_score = gap["match_rate"]
 
-    experience_score, job_exp, resume_exp = get_experience_score(job_desc, resume_text_n, min_experience)
+    experience_score, job_exp, resume_exp = get_experience_score(job_desc, resume.experience, min_experience)
 
     overall = (
         WEIGHTS["semantic"] * semantic_score
@@ -349,11 +376,11 @@ def calculate_match(
 
 def recommend_jobs(resume_text: str, jobs: list) -> list:
     """Best-matching jobs for a candidate. ``jobs``: dicts with id/title/company/description/required_skills."""
-    results = []
+    resume, results = read_resume(resume_text), []
     for job in jobs:
         m = calculate_match(
             job.get("description", ""),
-            resume_text,
+            resume,
             required_skills=job.get("required_skills"),
             min_experience=job.get("min_experience"),
             job_title=job.get("title", ""),

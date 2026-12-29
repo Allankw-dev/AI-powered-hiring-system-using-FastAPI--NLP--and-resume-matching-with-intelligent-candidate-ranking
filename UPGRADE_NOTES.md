@@ -1,5 +1,13 @@
 # Upgrade notes
 
+## Busy-server fix and faster recommendations
+
+Nothing to do before deploying: no new settings and no database change.
+
+- **The API no longer locks up when many people use it at once.** Requests waiting for a database connection used to occupy every worker thread, so the requests holding the connections could not finish and everything failed after 30 seconds. They now wait without occupying a thread. After 15 seconds the answer is a 503, "The site is very busy".
+- **Recommendations are about 30 times faster** (200 jobs: 549 ms before, 18 ms after, on a development computer). Scores do not change.
+- **New:** `python -m scripts.load_test` (see the README).
+
 ## Redesign release: new look, saved jobs, hiring board
 
 **Before deploying**
