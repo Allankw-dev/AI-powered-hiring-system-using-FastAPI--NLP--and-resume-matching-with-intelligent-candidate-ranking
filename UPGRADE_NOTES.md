@@ -1,5 +1,25 @@
 # Upgrade notes
 
+## Redesign release: new look, saved jobs, hiring board
+
+**Before deploying**
+1. Make one random key: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Set it as `FRONTEND_PROXY_KEY` on Render **and** as `FRONTEND_PROXY_KEY = "..."` in the Streamlit secrets. Without it everything works, but all visitors share one login limit, as before.
+2. No manual database step: the API creates the new `saved_jobs` table on start-up. Existing tables are not altered.
+3. Deploy the API first, then the website (the website calls the new endpoints).
+4. The cookie and privacy policies changed (`LEGAL_VERSION` 2026-12-28). Read them, and tell existing account holders, as the privacy policy promises.
+
+**What people will notice**
+| Change | Effect |
+|---|---|
+| Look | New design with light and dark mode, a bottom menu on phones, and a score that is built up part by part after applying. |
+| Addresses | Every page has its own address. Refresh keeps you signed in, Back works, and jobs can be shared by link. |
+| Candidates | Search and filter jobs, save jobs, a page per job. |
+| Recruiters | A drag-and-drop board, charts per job, and "Undo decision". |
+
+**API changes:** new `GET /jobs/saved`, `PUT` and `DELETE /jobs/{id}/save`, `POST /admin/applications/{id}/reopen`. `GET /jobs/recommended` accepts `limit` up to 200. The data export has a new `saved_jobs` list.
+
+**Code:** `frontend/pages/` is now `frontend/views/`, because Streamlit treats a folder called `pages` as its own menu.
+
 ## Dependency lock and weekly check
 
 **Before deploying (important: do this at the same time as merging)**

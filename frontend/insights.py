@@ -115,6 +115,35 @@ def funnel(rows: list[dict]) -> dict:
     return counts
 
 
+# ───────── charts for one job ─────────
+def score_spread(rows: list[dict]) -> list[tuple[str, int]]:
+    """How many applicants scored in each fifth of the scale, highest first."""
+    counts = [0] * 5
+    for r in rows:
+        score = _num(r.get("overall_score"))
+        if score is not None:
+            counts[max(0, min(4, int(score // 20)))] += 1
+    return list(zip(("0 to 19", "20 to 39", "40 to 59", "60 to 79", "80 to 100"), counts))[::-1]
+
+
+def part_averages(rows: list[dict]) -> dict:
+    """The average of each part over the applicants that have it (None if nobody has)."""
+    out = {}
+    for key in WEIGHTS:
+        values = [v for v in (_num(r.get(key)) for r in rows) if v is not None]
+        out[key] = round(sum(values) / len(values), 1) if values else None
+    return out
+
+
+def missing_skills(rows: list[dict], top: int = 8) -> list[tuple[str, int]]:
+    """The required skills most applicants lack, most often missing first."""
+    counts: dict[str, int] = {}
+    for r in rows:
+        for skill in {str(s).strip().lower() for s in (r.get("missing_skills") or []) if str(s).strip()}:
+            counts[skill] = counts.get(skill, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:top]
+
+
 # ───────── CSV export ─────────
 def _safe_cell(value) -> str:
     """Stop spreadsheet formulas: a cell that starts with = + - or @ would be run by Excel, so it gets a leading apostrophe."""

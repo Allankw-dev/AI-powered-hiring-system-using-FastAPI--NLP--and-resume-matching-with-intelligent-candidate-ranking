@@ -14,9 +14,13 @@
 
 | Desktop | Mobile |
 |---|---|
-| ![AI Hiring desktop home screen](screenshots/desktop.jpg) | ![AI Hiring mobile home screen](screenshots/mobile.jpg) |
+| ![Home page: four made-up applicants ranked by score](screenshots/desktop.jpg) | ![Home page on a phone, with the menu at the bottom](screenshots/mobile.jpg) |
 
-[Watch the public home page screen recording (MP4)](media/walkthrough.mp4)
+| Hiring board | Dark mode |
+|---|---|
+| ![Applicants in columns: waiting, shortlisted, not selected, withdrawn](screenshots/board.jpg) | ![The list of open jobs in dark mode](screenshots/dark.jpg) |
+
+[Watch a screen recording of the previous design (MP4)](media/walkthrough.mp4)
 
 ---
 
@@ -46,7 +50,9 @@ Applications are ranked per job (`ranking_position`). Admins can re-score a job'
 ### 🧭 Transparency and review tools
 - **Candidates** see best-matching open jobs for their resume before applying, a timeline for every application, what would raise a score ("if you really have this skill…"), and can withdraw an application or delete an unused resume.
 - **Recruiters** get a plain-language summary of each score, side-by-side comparison of up to three applicants, search, paging, a per-job funnel, private notes and tags, a CSV export (spreadsheet-formula safe) and a **blind review** mode that hides names and emails.
-- **Plain style** switch in the footer turns off the soft shadows for a flatter, higher-contrast look.
+- **Jobs** can be searched, filtered, sorted and saved, and each has its own shareable address. After applying, the score is built up part by part.
+- **Hiring board**: drag applicants between waiting, shortlisted and not selected (or use the menu on each card). Decisions can be undone. **Insights** shows stages, score spread, the average of each part and the skills most often missing.
+- **Light and dark mode**, a bottom menu on phones, and respect for "reduce motion" and "more contrast" settings.
 - New data (application timeline, recruiter notes) lives in two new tables, is included in "download my data" and is erased with the account.
 
 ### 🤖 Hira assistant
@@ -137,7 +143,7 @@ API_URL = "http://localhost:8000"
 ```bash
 streamlit run app.py
 ```
-Admins sign in at the **Admin 2FA login** page (`pages/admin_2FA_login.py`).
+Admins sign in at the **Admin 2FA login** page (`/admin_2FA_login`).
 
 ### 3. Tests
 ```bash
@@ -202,6 +208,7 @@ Copy `backend/.env.example` and fill it in. Never commit the real `.env`.
 | `API_PUBLIC_URL` | recommended | Public https URL of this API; enables one-click unsubscribe headers in emails |
 | `ENABLE_DOCS` | optional | `true` to expose `/docs` (off in production by default) |
 | `OTP_DELIVERY` | optional | `email` (default) or `log` (prints the code in the server log — emergency use only) |
+| `FRONTEND_PROXY_KEY` | recommended | Random key (32+ characters), the same here and in the Streamlit secrets, so login limits count per visitor instead of for the whole site |
 | `TRUSTED_PROXY_HOPS` | optional | Proxies in front of the API (default 1) |
 | `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_MINUTES` | optional | Wrong-password lock-out (default 5 failures / 15 minutes) |
 | `CHAT_DAILY_LIMIT`, `CHAT_PER_IP_DAILY_LIMIT` | optional | Chat caps: all visitors together / per visitor |
@@ -216,10 +223,10 @@ Copy `backend/.env.example` and fill it in. Never commit the real `.env`.
 |------|-----------|
 | Auth | `POST /auth/signup` · `POST /auth/login` (candidates) · `POST /auth/admin/request-otp` · `POST /auth/admin/verify-otp` |
 | Password | `POST /password/forgot` · `POST /password/reset` |
-| Jobs | `GET /jobs/recommended` (best fits for my resume) · `GET /jobs/` · `GET /jobs/{id}` · `POST /jobs/` · `PUT /jobs/{id}` · `DELETE /jobs/{id}` (admin; 409 if it has applications) |
+| Jobs | `GET /jobs/recommended` (best fits for my resume) · `GET /jobs/saved` · `PUT`/`DELETE /jobs/{id}/save` · `GET /jobs/` · `GET /jobs/{id}` · `POST /jobs/` · `PUT /jobs/{id}` · `DELETE /jobs/{id}` (admin; 409 if it has applications) |
 | Resumes | `POST /resumes/upload` · `GET /resumes/my` · `DELETE /resumes/{id}` |
 | Applications | `POST /applications/` · `GET /applications/my` (with timeline) · `POST /applications/{id}/withdraw` |
-| Admin | `GET /admin/top-candidates?job_id=&limit=` · `POST /admin/applications/{id}/shortlist` · `…/reject` · `GET/POST /admin/applications/{id}/notes` · `DELETE /admin/notes/{id}` · `POST /admin/send-email` · `POST /admin/jobs/{id}/rescore` · `GET /admin/client-ip` |
+| Admin | `GET /admin/top-candidates?job_id=&limit=` · `POST /admin/applications/{id}/shortlist` · `…/reject` · `…/reopen` · `GET/POST /admin/applications/{id}/notes` · `DELETE /admin/notes/{id}` · `POST /admin/send-email` · `POST /admin/jobs/{id}/rescore` · `GET /admin/client-ip` |
 | Users | `GET/PUT /users/me` · `POST /users/me/upload-picture` · `GET /users/me/picture` · `GET /users/me/export` (download my data) · `DELETE /users/me` (delete my account, needs the password) |
 | Email | `POST /unsubscribe/{token}` (public; the signed link from the bottom of an email) |
 | Utilities | `POST /chat` · `GET /health` |
@@ -243,9 +250,10 @@ backend/
 ├── tests/           pytest suite (functional + security regression tests)
 ├── requirements.txt · requirements-dev.txt
 frontend/
-├── app.py · api.py · safe.py · legal_pages.py · chat_widget.py
-├── pages/           home · login · sign_up · admin_2FA_login · dashboard · jobs · applications · profile · …
-├── tests/           chat widget tests
+├── app.py · router.py · session.py · api.py · theme.py · board.py · insights.py · job_filters.py · …
+├── assets/app.css   the whole look, light and dark
+├── views/           home · login · sign_up · admin_2FA_login · dashboard · jobs · applications · profile · …
+├── tests/           chat widget, sign-in, filters and insights tests
 └── requirements.txt
 .streamlit/config.toml   Streamlit hardening (XSRF protection, no error details for visitors)
 .github/                 CI workflow · Dependabot
@@ -274,7 +282,7 @@ If every visitor shares one rate-limit bucket, sign in as admin and open `/admin
 2. Rotate any credential that has ever been committed (see [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
 3. On Supabase, run `python -m scripts.enable_rls --apply` once.
 4. Create your admin: `python -m scripts.manage_admin create you@example.com`.
-5. Set `CONTACT_EMAIL` and `API_PUBLIC_URL` (Render) and `CONTACT_EMAIL` (Streamlit secrets), then have the texts in `/legal` reviewed (see [COMPLIANCE.md](COMPLIANCE.md)).
+5. Set `CONTACT_EMAIL` and `API_PUBLIC_URL` (Render) and `CONTACT_EMAIL` (Streamlit secrets), and the same random `FRONTEND_PROXY_KEY` (32+ characters) in both, so login limits count per visitor. Then have the texts in `/legal` reviewed (see [COMPLIANCE.md](COMPLIANCE.md)).
 6. If the chat bubble cannot reach the API, set `CORS_ORIGINS` to your exact Streamlit URL.
 
 **Continuous integration** — every push runs the tests, a dependency vulnerability audit, a static security scan and a secret scan (backend), plus compile and widget tests (frontend). Dependabot opens weekly update pull requests.
@@ -284,7 +292,8 @@ If every visitor shares one rate-limit bucket, sign in as admin and open `/admin
 ## ⚠️ Known limitations
 - Login lock-outs, OTP attempt counters and chat caps are held in memory: they reset on restart and are not shared between several server processes (fine for a single Render instance).
 - Resumes are personal data. Parsed text is stored in the database; consider a retention policy.
-- The chat bubble and home page use `st.components.v1.html`, which Streamlit is phasing out, so Streamlit is capped below 1.67 until that is migrated.
+- Streamlit cannot set `HttpOnly` cookies, so the 30-minute login cookie is readable by scripts on the page (see [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
+- Streamlit is pinned to 1.67: the light/dark switch relies on how that version stores the choice.
 
 The complete list is in [SECURITY_AUDIT.md](SECURITY_AUDIT.md#4-known-limitations-and-residual-risk).
 

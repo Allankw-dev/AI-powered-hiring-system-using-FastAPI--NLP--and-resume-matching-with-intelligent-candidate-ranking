@@ -33,8 +33,9 @@ jobs:
         run: python -m pytest
       - name: The real server starts and answers requests
         run: python -m scripts.smoke_boot
+      # GHSA-rr9w-vmjp-9cg9 (Pillow, no fixed release yet) is accepted: see SECURITY_AUDIT.md section 4. Remove the exception once a fix is out.
       - name: Known-vulnerability scan of dependencies
-        run: pip-audit -r requirements.lock
+        run: pip-audit -r requirements.lock --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Static security scan of the code
         run: bandit -r app scripts -q -ll
       - name: Secret scan of tracked files
@@ -52,7 +53,7 @@ jobs:
       - name: Known-vulnerability scan of dependencies
         run: |
           pip install pip-audit
-          pip-audit -r frontend/requirements.txt
+          pip-audit -r frontend/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -62,5 +63,11 @@ jobs:
           npm install --no-save jsdom@26
           python test_chat_widget.py
           python test_insights.py
+          python test_job_filters.py
           python build_widget_js.py
           node widget.jsdom.test.js
+      - name: Sign-in and page access tests
+        working-directory: frontend/tests
+        run: |
+          pip install -r ../requirements.txt
+          python test_session.py

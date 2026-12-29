@@ -82,14 +82,15 @@ Legend: **Fixed** = changed in code, covered by a test. **Manual** = needs you (
 1. **Git history** still contains the old secrets until you do section 1. This is the largest remaining risk.
 2. **Counters live in memory** (login lock-out, OTP attempts, chat allowances). They reset on restart and are not shared between multiple server processes. Fine for one Render instance; use Redis if you scale out.
 3. **The 6-digit admin OTP is stored as plain text** for 5 minutes (the database column is only 10 characters wide, and a 6-digit code can be brute-forced from any hash anyway). It dies after 5 wrong guesses or 5 minutes.
-4. **Streamlit Cloud controls the frontend's HTTP headers**, so the security headers above protect the API, not the Streamlit page itself. The page's token lives only in the server-side session.
+4. **Streamlit Cloud controls the frontend's HTTP headers**, so the security headers above protect the API, not the Streamlit page itself. **Accepted risk: the login cookie can be read by scripts on the page.** Streamlit cannot set `HttpOnly` cookies, so `ah_session` is set by a small script. What limits it: it lasts at most 30 minutes, is `SameSite=Strict` and `Secure`, is removed on log out, dies when the password changes, and every piece of user text is escaped before it is drawn.
 5. **Account enumeration at signup**: "Email already registered" reveals that an address has an account. (Login, reset and OTP answers are identical for known and unknown accounts.) Fixing it properly means email-verified signup.
 6. **A small timing difference** can remain between an unknown email and an account that still has an old bcrypt hash, until that user logs in once (then the hash is upgraded).
 7. **Resumes are personal data** and are kept in the database (parsed text) and on the server disk. Consider a retention policy and object storage with encryption.
 8. **Audit trail is log-based.** `AUDIT admin=...` lines go to the server log; there is no audit table.
-9. **`st.components.v1.html`** (used for the chat bubble and home page) is deprecated in current Streamlit and slated for removal, which is why Streamlit is capped below 1.67. Migrate to the replacement before upgrading Streamlit.
+9. **Login limits per person need `FRONTEND_PROXY_KEY`.** All visitors reach the API through one Streamlit server, so without this shared key they share one limit per address. With it, the website names the visitor's address and the API believes it only because the key matches (compared in constant time). A forged header without the key changes nothing (tested). Signed-in requests are limited per account.
 10. **Database role**: use a dedicated Postgres user for the app rather than the project owner, with only the permissions it needs.
 11. Not changed on purpose (not security): resume-fraud flags set at upload still do not reduce the 10% verification score, and the "semantic" score is lexical TF-IDF overlap.
+12. **Accepted for now: Pillow `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), moderate.** A crafted image can crash a program that divides pixels with Pillow's `ImageMath`. No fixed release exists yet (checked 2026-12-28). Pillow is only here because pdfplumber and Streamlit need it; neither they nor this app use `ImageMath`. The dependency scans skip this one advisory and still fail on any other. When a fixed Pillow is released, update the lock file and remove the `--ignore-vuln` option from both workflows.
 
 ---
 

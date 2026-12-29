@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.dep import get_current_user, get_db, require_admin
@@ -8,6 +9,7 @@ from app.core.limiter import limiter
 from app.models.application import Application
 from app.models.job import Job
 from app.models.resume import Resume
+from app.models.saved_job import SavedJob
 from app.models.user import User
 from app.schemas.job import JobCreate, JobOut
 from app.services.ai_engine import recommend_jobs
@@ -48,7 +50,7 @@ def list_jobs(
 def recommended_jobs(
     request: Request,
     resume_id: int | None = Query(default=None, description="Which of your resumes (default: the newest)"),
-    limit: int = Query(default=5, ge=1, le=10),
+    limit: int = Query(default=5, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -72,6 +74,35 @@ def recommended_jobs(
     ]
     ranked = recommend_jobs(resume.parsed_text or "", jobs)[:limit]
     return {"resume_id": resume.id, "recommendations": ranked}
+
+
+@router.get("/saved")
+def saved_jobs(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Ids of the jobs the caller bookmarked, newest first."""
+    rows = db.query(SavedJob.job_id).filter(SavedJob.user_id == current_user.id).order_by(SavedJob.id.desc()).all()
+    return {"job_ids": [row[0] for row in rows]}
+
+
+@router.put("/{job_id}/save")
+@limiter.limit("60/minute")
+def save_job(request: Request, job_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Bookmark a job. Saving it twice is fine."""
+    if not db.query(Job.id).filter(Job.id == job_id).first():
+        raise HTTPException(status_code=404, detail="Job not found")
+    db.add(SavedJob(user_id=current_user.id, job_id=job_id))
+    try:
+        db.commit()
+    except IntegrityError:  # already saved (the table allows one row per person and job)
+        db.rollback()
+    return {"job_id": job_id, "saved": True}
+
+
+@router.delete("/{job_id}/save")
+@limiter.limit("60/minute")
+def unsave_job(request: Request, job_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    db.query(SavedJob).filter(SavedJob.user_id == current_user.id, SavedJob.job_id == job_id).delete(synchronize_session=False)
+    db.commit()
+    return {"job_id": job_id, "saved": False}
 
 
 @router.get("/{job_id}", response_model=JobOut)
@@ -120,6 +151,7 @@ def delete_job(
             detail=f"This job has {application_count} application(s) and cannot be deleted. Reject them first or keep the job.",
         )
 
+    db.query(SavedJob).filter(SavedJob.job_id == job_id).delete(synchronize_session=False)  # bookmarks go with the job
     db.delete(job)
     db.commit()
     logger.info("AUDIT admin=%s deleted job=%s", current_user.id, job_id)

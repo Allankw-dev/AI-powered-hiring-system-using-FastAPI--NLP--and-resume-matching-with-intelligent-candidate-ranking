@@ -1,10 +1,22 @@
 # Same theme as the repo-root .streamlit/config.toml, so `streamlit run app.py` from inside frontend/ looks identical.
 # (Streamlit Cloud reads the root file; the server and client settings live there.)
+# Colours for Streamlit's own widgets, light and dark (it follows the visitor's device unless they pick one in the footer).
+# Keep them equal to --page, --action, --ink... in frontend/assets/app.css, which styles everything else.
 [theme]
-base = "light"
-primaryColor = "#0B6A82"
-backgroundColor = "#E6ECF0"
-secondaryBackgroundColor = "#D5DEE4"
-textColor = "#10263B"
-font = "sans serif"
+baseRadius = "10px"
 
+[theme.light]
+primaryColor = "#0B6A82"
+backgroundColor = "#F4F8F9"
+secondaryBackgroundColor = "#E6EEF1"
+textColor = "#10263B"
+borderColor = "#D9E4E8"
+linkColor = "#0B6A82"
+
+[theme.dark]
+primaryColor = "#4FB8D8"
+backgroundColor = "#0E1922"
+secondaryBackgroundColor = "#22364A"
+textColor = "#E6EFF4"
+borderColor = "#2A3F50"
+linkColor = "#4FB8D8"

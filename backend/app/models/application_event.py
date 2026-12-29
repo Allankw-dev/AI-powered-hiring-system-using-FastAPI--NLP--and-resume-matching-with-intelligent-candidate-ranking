@@ -5,7 +5,7 @@ from app.core.database import Base
 
 
 class ApplicationEvent(Base):
-    """One step in an application's life (submitted, shortlisted, rejected, withdrawn). A new table, so no existing table changes."""
+    """One step in an application's life (submitted, shortlisted, rejected, reopened, withdrawn). A new table, so no existing table changes."""
 
     __tablename__ = "application_events"
 

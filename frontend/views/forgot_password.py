@@ -1,5 +1,6 @@
 import streamlit as st
 
+import router
 import theme
 from api import forgot_password
 
@@ -15,10 +16,9 @@ def render():
                 "If that address has an account, a reset link is on its way. The link expires in 1 hour.",
             )
 
-            if st.button("Back to log in", key="forgot_back_sent", type="primary", use_container_width=True):
+            if st.button("Back to log in", key="forgot_back_sent", type="primary", width="stretch"):
                 st.session_state.forgot_password_sent = False
-                st.session_state.page = "Login"
-                st.rerun()
+                router.go("Login")
 
             if st.button("Send the email again", key="forgot_resend", type="tertiary"):
                 st.session_state.forgot_password_sent = False
@@ -32,7 +32,7 @@ def render():
 
         with st.form("forgot_password_form"):
             email = st.text_input("Email address")
-            submitted = st.form_submit_button("Send reset link", type="primary", use_container_width=True)
+            submitted = st.form_submit_button("Send reset link", type="primary", width="stretch")
 
         if submitted:
             if not email.strip():
@@ -48,5 +48,4 @@ def render():
                     st.error("Could not send the reset link. Try again in a moment.")
 
         if st.button("Back to log in", key="forgot_back", type="tertiary"):
-            st.session_state.page = "Login"
-            st.rerun()
+            router.go("Login")

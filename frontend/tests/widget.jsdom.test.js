@@ -4,10 +4,8 @@ const script = fs.readFileSync(__dirname + '/widget.generated.js', 'utf8');
 let failures = 0;
 const ok = (c, m) => { console.log((c ? 'PASS  ' : 'FAIL  ') + m); if (!c) failures++; };
 
-function boot(parentDom) {
-  const iframe = parentDom.window.document.createElement('iframe');
-  parentDom.window.document.getElementById('slot').appendChild(iframe);
-  iframe.contentWindow.eval(script);   // run the widget exactly as Streamlit's iframe would
+function boot(dom) {
+  dom.window.eval(script);   // runs in the page itself, as st.html(..., unsafe_allow_javascript=True) does
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -24,8 +22,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const d = parent.window.document;
   boot(parent);
 
-  ok(!!d.getElementById('hira-root') && !!d.getElementById('hira-style'), 'widget + styles attached to the PARENT page');
-  ok(d.getElementById('slot').style.display === '', 'helper leaves its slot alone (theme.py hides the empty slot with CSS; an inline style would leak onto the node Streamlit reuses for other content)');
+  ok(!!d.getElementById('hira-root') && !!d.getElementById('hira-style'), 'widget + styles attached to the page');
   ok(d.getElementById('aiChatWindow').classList.contains('ai-hidden'), 'chat starts closed');
 
   d.getElementById('hiraBubble').click();
@@ -67,11 +64,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   mode = 'ok';
 
   // quick reply button
-  // (reset UI by simulating the helper iframe reloading: Streamlit rerun)
+  // (reset UI by running the script again, as Streamlit may)
   const before = d.getElementById('aiMessages').children.length;
   boot(parent);
   ok(d.querySelectorAll('#hira-root').length === 1 && d.querySelectorAll('#hira-style').length === 1, 'reload does not duplicate the widget');
-  ok(d.getElementById('aiMessages').children.length >= before - 1, 'conversation restored after iframe reload');
+  ok(d.getElementById('aiMessages').children.length >= before - 1, 'conversation restored after the script runs again');
   ok(!d.getElementById('aiChatWindow').classList.contains('ai-hidden'), 'open/closed state restored');
   const input2 = d.getElementById('aiChatInput');
   input2.value = 'after reload'; d.getElementById('hiraSend').click(); await sleep(50);

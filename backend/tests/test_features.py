@@ -44,6 +44,7 @@ def test_recommendations_need_login_and_a_resume_of_your_own(client, db, admin_h
     other = second_candidate(client, db)
     assert client.get(f"/jobs/recommended?resume_id={rid}", headers=other).status_code == 404  # not their resume
     assert client.get("/jobs/recommended?limit=0", headers=candidate_headers).status_code == 422
+    assert client.get("/jobs/recommended?limit=201", headers=candidate_headers).status_code == 422
 
 
 # ── timeline and withdrawing ──

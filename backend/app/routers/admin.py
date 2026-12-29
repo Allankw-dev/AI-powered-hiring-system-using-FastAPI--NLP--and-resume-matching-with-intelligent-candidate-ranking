@@ -81,14 +81,14 @@ def top_candidates(
     ]
 
 
-def _set_status(db: Session, application_id: int, new_status: str, admin_id: int) -> None:
+def _set_status(db: Session, application_id: int, new_status: str, admin_id: int, event: str | None = None) -> None:
     application = db.query(Application).filter(Application.id == application_id).first()
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
     if str(application.status or "").lower() == "withdrawn":
         raise HTTPException(status_code=400, detail="The candidate withdrew this application")
     application.status = new_status
-    record_event(db, application.id, new_status)
+    record_event(db, application.id, event or new_status)
     db.commit()
     logger.info("AUDIT admin=%s set application=%s to %s", admin_id, application_id, new_status)
 
@@ -109,6 +109,19 @@ def reject_candidate(
 ):
     _set_status(db, application_id, "rejected", current_user.id)
     return {"message": "Candidate rejected successfully"}
+
+
+@router.post("/applications/{application_id}/reopen")
+@limiter.limit("20/minute")
+def reopen_application(
+    request: Request, application_id: int, db: Session = Depends(get_db), current_user=Depends(require_admin)
+):
+    """Undo a decision: the application goes back to waiting."""
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if application and str(application.status or "").lower() not in ("shortlisted", "rejected", "withdrawn"):
+        raise HTTPException(status_code=400, detail="This application has no decision to undo")
+    _set_status(db, application_id, "submitted", current_user.id, event="reopened")
+    return {"message": "Application is waiting for a decision again"}
 
 
 @router.post("/send-email")

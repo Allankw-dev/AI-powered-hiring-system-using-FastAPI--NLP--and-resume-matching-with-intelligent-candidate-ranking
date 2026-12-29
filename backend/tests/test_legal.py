@@ -10,6 +10,7 @@ from app.core.legal import LEGAL_VERSION
 REPO = Path(__file__).resolve().parents[2]
 LEGAL = REPO / "legal"
 FRONTEND = REPO / "frontend"
+STYLESHEET = FRONTEND / "assets" / "app.css"
 ALLOWED_PLACEHOLDERS = {"LEGAL_VERSION", "OPERATOR_NAME", "OPERATOR_LOCATION", "CONTACT_EMAIL"}
 
 
@@ -37,7 +38,7 @@ REQUIRED = {
     "privacy-policy.md": ["Who is responsible", "What we collect", "Automated scoring", "Who can see your data", "How long we keep",
                           "Your rights", "Children", "Contact", "Download my data", "Delete my account", "Anthropic", "Supabase", "Render"],
     "terms-of-service.md": ["18 or older", "Acceptable use", "Fees", "Liability", "Ending your account", "governed by the laws of Kenya", "free"],
-    "cookie-policy.md": ["_streamlit_xsrf", "strictly necessary", "No analytics", "Google Fonts"],
+    "cookie-policy.md": ["_streamlit_xsrf", "ah_session", "stActiveTheme", "strictly necessary", "No analytics", "Google Fonts"],
     "refund-policy.md": ["free", "nothing to refund", "before"],
 }
 
@@ -72,7 +73,7 @@ def test_every_data_processor_in_the_code_is_named_in_the_privacy_policy():
     for host, name in expected.items():
         if host in code:
             assert name in policy, f"the code talks to {host} but the privacy policy does not mention {name}"
-    frontend_code = "\n".join(p.read_text(encoding="utf-8") for p in _frontend_sources())
+    frontend_code = "\n".join(p.read_text(encoding="utf-8") for p in [*_frontend_sources(), STYLESHEET])
     for host in set(re.findall(r"https://([a-z0-9.-]+\.[a-z]{2,})", frontend_code)):
         if host.endswith("googleapis.com") or host.endswith("gstatic.com"):
             assert "google fonts" in policy
@@ -99,14 +100,14 @@ def test_no_unsupported_marketing_claims_in_the_frontend_or_chat_prompt():
 
 def test_the_home_page_stats_are_facts_you_can_check():
     from app.services import ai_engine
-    home = (FRONTEND / "pages" / "home.py").read_text(encoding="utf-8")
+    home = (FRONTEND / "views" / "home.py").read_text(encoding="utf-8")
     skills = next(v for n, v in vars(ai_engine).items() if n.isupper() and isinstance(v, dict) and len(v) > 50)
     assert f'stat-number">{len(skills)}<' in home, "the 'skills recognised' number no longer matches the skills list"
 
 
 # ───────────── forms, nudges and dark patterns ─────────────
 def test_signup_checkboxes_start_unticked_and_are_separate():
-    src = (FRONTEND / "pages" / "sign_up.py").read_text(encoding="utf-8")
+    src = (FRONTEND / "views" / "sign_up.py").read_text(encoding="utf-8")
     boxes = re.findall(r"st\.checkbox\([^\n]*\)", src)
     assert len(boxes) == 2 and all("value=False" in b for b in boxes)
     assert "Terms of Service" in boxes[0] and "18" in boxes[1]
@@ -120,7 +121,7 @@ def test_chat_widget_has_no_fake_notification_badge_and_says_it_is_an_ai():
 
 
 def test_account_deletion_and_data_download_are_easy_to_find_on_the_profile_page():
-    src = (FRONTEND / "pages" / "profile.py").read_text(encoding="utf-8")
+    src = (FRONTEND / "views" / "profile.py").read_text(encoding="utf-8")
     assert "Delete my account" in src and "Download my data" in src and "Privacy & data" in src
 
 
@@ -141,24 +142,35 @@ def test_images_have_alt_text_and_decorative_canvas_is_hidden_from_screen_reader
     for path in _frontend_sources():
         for tag in re.findall(r"<img\b[^>]*>", path.read_text(encoding="utf-8")):
             assert "alt=" in tag, f"{path.name}: image without alt text: {tag[:60]}"
-    assert 'aria-hidden="true"' in (FRONTEND / "pages" / "home.py").read_text(encoding="utf-8")
+    assert 'aria-hidden="true"' in (FRONTEND / "views" / "home.py").read_text(encoding="utf-8")
 
 
-def test_embedded_pages_declare_a_language_and_title():
-    # The home page is drawn natively by Streamlit now (no iframe), so only the chat widget's embedded page needs these.
-    assert '<html lang="en">' in (FRONTEND / "chat_widget.py").read_text(encoding="utf-8")
+def test_nothing_is_embedded_as_a_separate_page():
+    """An embedded page would need its own language and title. The chat widget and board are drawn in the page itself."""
+    for path in _frontend_sources():
+        assert "components.v1" not in path.read_text(encoding="utf-8"), f"{path.name} uses Streamlit's retired iframe components"
+
+
+def test_the_stylesheet_survives_the_sanitizer():
+    """Streamlit's HTML sanitizer drops a whole <style> block when its text looks like it contains a tag."""
+    assert not re.search(r"<[/!\w]", STYLESHEET.read_text(encoding="utf-8"))
+
+
+def test_the_session_cookie_in_the_code_is_the_one_in_the_policy():
+    src = (FRONTEND / "session.py").read_text(encoding="utf-8")
+    assert 'COOKIE = "ah_session"' in src and "SameSite=Strict" in src and "Secure" in src
 
 
 def test_keyboard_focus_is_never_hidden_without_a_replacement():
-    css = (FRONTEND / "app.py").read_text(encoding="utf-8") + (FRONTEND / "theme.py").read_text(encoding="utf-8")
+    css = STYLESHEET.read_text(encoding="utf-8")
     assert ":focus-visible" in css and "prefers-reduced-motion" in css
 
 
 # ───────────── licensing ─────────────
 def test_notices_list_the_fonts_in_use_and_every_backend_dependency():
     notices = (REPO / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    fonts_used = set(re.findall(r"family=([A-Za-z0-9+]+)", (FRONTEND / "theme.py").read_text(encoding="utf-8")))
-    assert fonts_used, "no Google Fonts families found in frontend/theme.py"
+    fonts_used = set(re.findall(r"family=([A-Za-z0-9+]+)", STYLESHEET.read_text(encoding="utf-8")))
+    assert fonts_used, "no Google Fonts families found in frontend/assets/app.css"
     for font in fonts_used:
         assert font.replace("+", " ") in notices, f"font {font} is used but not listed in THIRD_PARTY_NOTICES.md"
     assert "SIL Open Font License" in notices
