@@ -22,7 +22,7 @@ jobs:
       - name: Re-lock with the newest allowed versions
         working-directory: backend
         run: pip-compile --upgrade --generate-hashes --strip-extras -o requirements.lock requirements.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: requirements.lock
           path: backend/requirements.lock
